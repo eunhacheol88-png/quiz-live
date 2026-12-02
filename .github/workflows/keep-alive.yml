@@ -1,0 +1,49 @@
+# 수파베이스 무료 프로젝트가 일주일 동안 안 쓰면 멈추는 것을 막는 자동 접속
+# 월요일, 목요일 오전 9시(한국 시간)에 두 프로젝트에 한 번씩 접속하고 기록을 남깁니다.
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: "0 0 * * 1,4"   # UTC 00:00 = 한국 09:00, 월.목
+  workflow_dispatch:          # Actions 탭에서 직접 실행 가능
+  push:
+    paths:
+      - ".github/workflows/keep-alive.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ping Supabase projects
+        run: |
+          set -u
+          ping() {
+            name="$1"; url="$2"; key="$3"
+            code=$(curl -s -o /tmp/out -w "%{http_code}" -X POST "$url/rest/v1/rpc/keep_alive" \
+              -H "apikey: $key" -H "Content-Type: application/json" -d '{}')
+            echo "$(date -u +%Y-%m-%dT%H:%MZ) $name HTTP $code $(cat /tmp/out)" | tee -a keepalive.log
+            [ "$code" = "200" ]
+          }
+          ok=0
+          ping quiz-live    "https://wogldvnngptlkplevjqu.supabase.co" "sb_publishable_in3H9gsMNCuAYjLQiWfQag_BbgIJkFa" || ok=1
+          ping vibe-expense "https://lwrtfhzhhnltaubfmkdm.supabase.co" "sb_publishable_qWxnnN2mFfX3ie5EYqu9Jg_rz29wJgb" || ok=1
+          tail -n 200 keepalive.log > /tmp/log && mv /tmp/log keepalive.log
+          echo "FAILED=$ok" >> "$GITHUB_ENV"
+
+      # 저장소에 기록을 남겨야 GitHub가 60일 뒤 예약 실행을 멈추지 않습니다.
+      - name: Commit log
+        run: |
+          git config user.name "keep-alive-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add keepalive.log
+          git commit -m "keep-alive $(date -u +%Y-%m-%d)" || echo "nothing to commit"
+          git push
+
+      - name: Fail if a project did not answer
+        if: env.FAILED == '1'
+        run: exit 1
