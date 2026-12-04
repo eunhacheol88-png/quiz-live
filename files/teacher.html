@@ -268,6 +268,7 @@ function leftText(iso) {
 }
 const uploadUrl = (c) => `https://github.com/${repo.owner}/${repo.name}/releases/new?tag=${encodeURIComponent(c.tag)}&title=${encodeURIComponent(c.name)}`;
 const editUrl = (c) => `https://github.com/${repo.owner}/${repo.name}/releases/tag/${encodeURIComponent(c.tag)}`;
+const listUrl = () => `https://github.com/${repo.owner}/${repo.name}/releases`;
 let classes = [];
 
 async function loadList() {
@@ -287,13 +288,14 @@ async function loadList() {
         </div>
         <div style="text-align:right"><div class="muted" style="font-size:13px">수업 코드</div><div class="codebig">${c.code}</div></div>
       </div>
-      ${c.draft ? '<div class="note">GitHub에 <b>임시 저장(Draft)</b> 상태로 있어요. GitHub 화면에서 <b>Publish release</b>를 눌러야 학생이 받을 수 있어요.</div>' : ''}
+      ${c.draft ? `<div class="note">파일이 <b>임시 저장(Draft)</b> 상태예요. 아직 학생이 받을 수 없어요. 업로드가 다 끝났으면 <b>학생에게 공개</b>를 눌러 주세요.</div>` : ''}
       <div class="files">
         ${c.files.length ? c.files.map((f) => `<div class="f"><span>${esc(f.name)}</span><span class="muted">${sizeText(f.size)}</span></div>`).join('')
-          : '<div class="f muted">아직 올린 파일이 없어요. "파일 올리기"를 눌러 GitHub에 끌어다 놓고 Publish release를 눌러 주세요.</div>'}
+          : '<div class="f muted" style="display:block;line-height:1.7">아직 올린 파일이 없어요.<br>1) 파일 올리기를 누르면 GitHub 화면이 열려요.<br>2) 위쪽 글쓰기 칸이 아니라 <b>아래 점선 상자(Attach binaries by dropping them here)</b>에 파일을 끌어다 놓아요.<br>3) 진행 막대가 끝나면 맨 아래 <b>Publish release</b>를 눌러요.<br>4) 여기로 돌아와 새로고침을 눌러요.</div>'}
       </div>
       <div class="row">
-        <a class="btn" target="_blank" href="${c.has_release ? editUrl(c) : uploadUrl(c)}">${c.has_release ? 'GitHub에서 파일 추가.수정' : '파일 올리기'}</a>
+        ${c.draft ? '<button class="btn" data-act="publish">학생에게 공개</button>' : ''}
+        <a class="btn ${c.draft ? 'ghost' : ''}" target="_blank" href="${!c.has_release ? uploadUrl(c) : c.draft ? listUrl() : (c.release_url || editUrl(c))}">${c.has_release ? 'GitHub에서 파일 추가.수정' : '파일 올리기'}</a>
         <button class="btn ghost" data-act="show">학생 화면에 띄우기</button>
         <button class="btn ghost" data-act="refresh">새로고침</button>
         <button class="btn ghost" data-act="extend">하루 연장</button>
@@ -308,6 +310,12 @@ $('list').addEventListener('click', async (e) => {
   const c = classes.find((x) => x.id === id); if (!c) return;
   const act = b.dataset.act;
   if (act === 'show') return showStudent(c);
+  if (act === 'publish') {
+    b.disabled = true; b.textContent = '공개하는 중';
+    let d = {}; try { d = await call({ action: 'admin_publish', id }); } catch (e) {}
+    if (!d.ok) { b.disabled = false; b.textContent = '다시 눌러 주세요'; return; }
+    await loadList(); return;
+  }
   if (act === 'refresh') { b.disabled = true; await loadList(); return; }
   if (act === 'extend') { b.disabled = true; try { await call({ action: 'admin_extend', id, days: 1 }); } catch (e) {} await loadList(); return; }
   if (act === 'delete') {

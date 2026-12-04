@@ -215,7 +215,7 @@ Deno.serve(async (req) => {
       if (cfg.gh_token) { try { rels = await listReleases(cfg); } catch { rels = []; } }
       const classes = (data || []).map((c: any) => {
         const rel = rels.find((x) => x.tag_name === c.tag);
-        return { ...c, files: assetsOf(rel), draft: !!rel?.draft, has_release: !!rel };
+        return { ...c, files: assetsOf(rel), draft: !!rel?.draft, has_release: !!rel, release_url: rel?.html_url || "" };
       });
       return json({ classes, owner: cfg.gh_owner, repo_name: cfg.gh_repo });
     }
@@ -238,6 +238,20 @@ Deno.serve(async (req) => {
       const exp = new Date(Math.min(base + clampDays(body.days) * 86400000, Date.now() + 30 * 86400000)).toISOString();
       await db.from("fb_classes").update({ expires_at: exp }).eq("id", c.id);
       return json({ ok: true, expires_at: exp });
+    }
+
+    if (action === "admin_publish") {
+      const { data: c } = await db.from("fb_classes").select("*").eq("id", body.id).single();
+      if (!c) return json({ error: "no_class" });
+      const rel = await releaseByTag(cfg, c.tag);
+      if (!rel) return json({ error: "no_release" });
+      if (!rel.draft) return json({ ok: true });
+      const r = await gh(cfg, `/releases/${rel.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ draft: false, tag_name: c.tag }),
+      });
+      return json(r.ok ? { ok: true } : { error: `github_${r.status}` });
     }
 
     if (action === "admin_delete") {
