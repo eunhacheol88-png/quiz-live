@@ -36,14 +36,15 @@ window.QL = (function () {
   }
 
   const THEMES = {
-    basic: { label: '기본형', desc: '선명한 4색 보기' },
-    kids: { label: '학생용', desc: '밝은 색, 큰 버튼, 축하 효과' },
-    corp: { label: '기업용', desc: '차분한 네이비, 정돈된 화면' }
+    basic: { label: '쇼형', desc: '검정 무대에 굵은 제목, 긴장감 있는 퀴즈쇼' },
+    kids: { label: '학생용', desc: '따뜻한 종이색, 둥근 글꼴, 축하 효과' },
+    corp: { label: '기업용', desc: '흰 바탕, 얇은 선, 정돈된 화면' }
   };
   const TEAM_NAMES = ['빨강팀', '파랑팀', '노랑팀', '초록팀', '보라팀', '주황팀'];
-  const TEAM_COLORS = ['#e5484d', '#3b82f6', '#f5a524', '#22a06b', '#8e4ec6', '#f76b15'];
-  const SHAPES = ['★', '●', '▲', '◆', '♥', '■'];
-  const TYPE_LABEL = { mc: '객관식', ox: 'O/X', poll: '투표', scale: '척도(1~5)', wordcloud: '워드클라우드', open: '자유 응답' };
+  const TEAM_COLORS = ['#ff5c5c', '#4d8dff', '#e8a317', '#22b573', '#9b6bff', '#ff8a3d'];
+  const SHAPES = ['1', '2', '3', '4', '5', '6'];
+  const TYPE_LABEL = { mc: '객관식', ox: 'O/X', poll: '투표', scale: '척도(1~5)', wordcloud: '워드클라우드', open: '자유 응답', shout: '외치기' };
+  const PHONE_VIEW = { full: '문제와 보기 모두', choices: '보기만 (문제는 큰 화면)', keys: '번호만 (문제와 보기 모두 큰 화면)' };
   const SCALE_LABELS = ['전혀 아니다', '아니다', '보통', '그렇다', '매우 그렇다'];
 
   function applyTheme(theme) {
@@ -109,6 +110,12 @@ window.QL = (function () {
     return location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   }
 
-  return { sb, rpc, errMsg, THEMES, TEAM_NAMES, TEAM_COLORS, SHAPES, TYPE_LABEL, SCALE_LABELS,
+  // 외치기: 글자마다 한 줄씩, 해당 글자만 강조
+  function shoutRows(word) {
+    const chars = Array.from(String(word || '').replace(/\s+/g, ''));
+    return chars.map((_, i) => chars.map((c, j) => ({ c, hi: i === j })));
+  }
+
+  return { sb, rpc, errMsg, THEMES, TEAM_NAMES, TEAM_COLORS, SHAPES, TYPE_LABEL, SCALE_LABELS, PHONE_VIEW, shoutRows,
            applyTheme, esc, $, $all, toast, confetti, uploadImage, baseUrl };
 })();
