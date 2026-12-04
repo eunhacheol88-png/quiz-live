@@ -107,6 +107,14 @@
   header.bar .title:hover { background: var(--surface2); }
   header.bar .title:focus { outline: 2px solid var(--accent); background: var(--surface); }
   .players .p { display: inline-flex; align-items: center; gap: 8px; padding: 5px 16px 5px 5px; }
+  .rkhead { text-align: center; margin: 0 0 18px; }
+  .rkhead .sub2 { font-size: 20px; font-weight: 700; opacity: .75; margin-top: 6px; }
+  .lb.two { max-width: 1200px; grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: repeat(5, auto); }
+  .lb.two .r { font-size: 22px; padding: 10px 18px; gap: 14px; }
+  .lb .r .tt { margin-left: auto; font-size: 18px; opacity: .7; font-weight: 700; white-space: nowrap; }
+  .lb .r .pp { font-family: var(--font-head); font-weight: var(--head-weight); color: var(--accent); white-space: nowrap; }
+  .lb .r .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (max-width: 900px) { .lb.two { grid-template-columns: 1fr; grid-auto-flow: row; grid-template-rows: none; } }
   .fast { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
   .fast .f { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 5px 16px 5px 5px; font-weight: 700; font-size: 18px; animation: fadeUp .4s both; }
   .fast .f .t { color: var(--muted); font-size: 14px; font-weight: 600; }
@@ -144,6 +152,12 @@
   <button class="iconbtn" id="fsBtn" title="전체 화면">⛶ 전체 화면</button>
   <button class="iconbtn hidden" id="quitBtn" title="퀴즈를 완전히 끝내고 첫 화면으로">■ 끝내기</button>
 </header>
+<div class="qmodal hidden" id="pmDlg"><div class="qbox">
+  <h3>참가자</h3>
+  <div style="display:flex;gap:14px;align-items:center;margin-bottom:16px"><span id="pmAv"></span>
+    <label style="flex:1;display:grid;gap:4px;font-size:14px;opacity:.8">이름 (12자까지)<input id="pmName" maxlength="12" style="height:46px;font-size:18px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface2,#f3f3f3);color:inherit"></label></div>
+  <div class="qacts"><button class="btn ghost" id="pmKick" style="margin-right:auto">내보내기</button><button class="btn ghost" id="pmNo">닫기</button><button class="btn primary" id="pmSave">이름 바꾸기</button></div>
+</div></div>
 <div class="qmodal hidden" id="quitDlg"><div class="qbox">
   <h3>퀴즈를 완전히 끝낼까요?</h3>
   <p>방이 닫히고 학생 화면도 끝나요. 첫 화면(방 만들기)으로 돌아가요.</p>
@@ -374,6 +388,7 @@ function render() {
   const key = st + ':' + H.room.current_idx;
   const changed = key !== viewKey; viewKey = key;
   if (changed && st !== 'question') { S.stopTension(); clearInterval(tickTimer); }
+  if (changed && st !== 'reveal') clearTimeout(revTimer);
   if (st === 'lobby') return viewLobby(changed);
   if (st === 'question') return curQ().type === 'shout' ? viewShout(changed) : viewQuestion(changed);
   if (st === 'reveal') return viewReveal(changed);
@@ -411,7 +426,7 @@ function viewLobby(changed) {
   lastPlayers = H.players.length;
   $('#lockBtn').textContent = H.room.locked ? '🔒 입장 잠김 (풀기)' : '입장 잠그기';
   $('#cnt').textContent = H.players.length ? `${H.players.length}명 들어왔어요` : '참가자를 기다리는 중…';
-  const chip = p => `<span class="p" data-id="${p.id}" title="눌러서 내보내기">${avatarOf(p, 34)}${esc(p.nickname)}</span>`;
+  const chip = p => `<span class="p" data-id="${p.id}" title="눌러서 이름 바꾸기 또는 내보내기">${avatarOf(p, 34)}${esc(p.nickname)}</span>`;
   const sorted = [...H.players].reverse();
   let html;
   if (team) {
@@ -424,10 +439,10 @@ function viewLobby(changed) {
       }).join('') + `</div>`;
   } else html = `<div class="players">${sorted.map(chip).join('')}</div>`;
   const pl = $('#plist');
-  const sig = sorted.map(p => p.id + JSON.stringify(p.avatar || '')).join();
+  const sig = sorted.map(p => p.id + p.nickname + JSON.stringify(p.avatar || '')).join();
   if (pl.dataset.sig !== sig) {
     pl.innerHTML = html; pl.dataset.sig = sig;
-    pl.querySelectorAll('.p').forEach(el => el.onclick = () => { if (confirm(el.textContent + ' 님을 내보낼까요?')) act('kick', { player_id: el.dataset.id }); });
+    pl.querySelectorAll('.p').forEach(el => el.onclick = () => openPlayer(el.dataset.id));
   }
 }
 function keyCls(q, i) { return q.type === 'ox' ? (i === 0 ? 'k1' : 'k0') : 'k' + (i % 6); }
@@ -524,6 +539,12 @@ function wordCloud(texts) {
 function viewReveal(changed) {
   const q = curQ(); const idx = H.room.current_idx; const last = idx + 1 >= H.room.total;
   if (q.type === 'shout') return viewShout(changed);
+  const rankOn = (q.type === 'mc' || q.type === 'ox') && q.rank !== false;
+  if (changed) {
+    clearTimeout(revTimer); revStep = { idx, step: 'answer' };
+    if (rankOn) revTimer = setTimeout(() => { if (H.room.status === 'reveal' && H.room.current_idx === idx) showRank(); }, 4500);
+  }
+  if (rankOn && revStep.idx === idx && revStep.step === 'rank') return viewRank(false);
   const stats = H.stats || {};
   const sig = JSON.stringify(stats);
   if (!changed && main.dataset.sig === sig) return;
@@ -541,9 +562,6 @@ function viewReveal(changed) {
         <div class="col" style="height:${(counts[i] || 0) / max * 100}%;background:${color}"></div>
         <div class="lab"><span class="k" style="background:${color}">${keyTxt(q, i)}</span>${q.type === 'ox' ? '' : esc(c)}</div></div>`;
     }).join('') + `</div>`;
-    const fast = stats.fastest || [];
-    if (isQuiz(q) && fast.length) body += `<div class="fast-title">⚡ 이번 문제 가장 빨리 맞힌 사람</div><div class="fast">${fast.map((f, i) =>
-      `<div class="f" style="animation-delay:${0.5 + i * 0.12}s"><span class="rk">${i + 1}</span>${QLAvatar.svg(f.avatar, 38)}<span>${esc(f.nickname)}</span><span class="t">${(f.ms / 1000).toFixed(1)}초</span><span class="pt">+${(f.points || 0).toLocaleString()}</span></div>`).join('')}</div>`;
     if (q.explanation) body += `<div class="expl fadeup">💡 ${esc(q.explanation)}</div>`;
   } else if (q.type === 'scale') {
     const counts = stats.counts || [0, 0, 0, 0, 0]; const max = Math.max(1, ...counts);
@@ -563,9 +581,39 @@ function viewReveal(changed) {
   main.querySelectorAll('.cards .c button').forEach(b => b.onclick = () => act('hide_text', { answer_id: +b.dataset.id }));
   if (changed) {
     controls.innerHTML = `<span class="hint">Q${idx + 1} / ${H.room.total}</span><span class="sp"></span>
-      ${isQuiz(q) ? `<button class="btn big" id="lbBtn">순위 보기</button>` : ''}
+      ${rankOn ? `<button class="btn big" id="rkBtn">🏆 정답자 순위</button>` : ''}
+      ${isQuiz(q) ? `<button class="btn big" id="lbBtn">전체 순위</button>` : ''}
       <button class="btn primary big" id="nextBtn">${last ? '최종 결과' : '다음 문제'}</button>`;
+    if ($('#rkBtn')) $('#rkBtn').onclick = showRank;
     if ($('#lbBtn')) $('#lbBtn').onclick = () => act('leaderboard');
+    $('#nextBtn').onclick = () => act('next');
+  }
+}
+let revStep = { idx: -1, step: 'answer' }, revTimer = null;
+function showRank() { clearTimeout(revTimer); revStep = { idx: H.room.current_idx, step: 'rank' }; main.dataset.sig = ''; viewRank(true); }
+function showAnswer() { clearTimeout(revTimer); revStep = { idx: H.room.current_idx, step: 'answer' }; main.dataset.sig = ''; viewReveal(true); }
+function viewRank(changed) {
+  const idx = H.room.current_idx; const last = idx + 1 >= H.room.total;
+  const stats = H.stats || {}; const fast = stats.fastest || [];
+  const team = H.room.settings.team_mode;
+  const sig = 'rank' + JSON.stringify(fast) + (stats.correct_n || 0);
+  if (!changed && main.dataset.sig === sig) return;
+  main.dataset.sig = sig;
+  if (changed) S.whoosh();
+  const n = stats.correct_n != null ? stats.correct_n : fast.length;
+  const list = fast.length ? `<div class="lb ${fast.length > 5 ? 'two' : ''}">${fast.map((f, i) => `<div class="r" style="animation-delay:${0.15 + i * 0.08}s"><span class="no">${i + 1}</span>
+      ${QLAvatar.svg(f.avatar, 42)}<span class="nm">${esc(f.nickname)}</span>${team && f.team != null ? `<span class="tm" style="background:${TEAM_COLORS[f.team]}">${TEAM_NAMES[f.team]}</span>` : ''}
+      <span class="tt">${(f.ms / 1000).toFixed(1)}초</span><span class="pp">+${(f.points || 0).toLocaleString()}</span></div>`).join('')}</div>`
+    : `<div class="cloud"><div class="muted" style="font-size:30px;font-weight:700">이번 문제는 맞힌 사람이 없어요</div></div>`;
+  main.innerHTML = `<div class="rkhead"><h1 class="head bigtitle" style="margin:0">Q${idx + 1} 정답자 순위</h1>
+    <div class="sub2">맞힌 사람 ${n}명 / 참여 ${H.players.length}명${n > fast.length ? `  |  빠른 순서 ${fast.length}명까지` : ''}</div></div>${list}`;
+  if (changed) {
+    controls.innerHTML = `<span class="hint">Q${idx + 1} / ${H.room.total}</span><span class="sp"></span>
+      <button class="btn big" id="ansBtn">정답 다시 보기</button>
+      <button class="btn big" id="lbBtn">전체 순위</button>
+      <button class="btn primary big" id="nextBtn">${last ? '최종 결과' : '다음 문제'}</button>`;
+    $('#ansBtn').onclick = showAnswer;
+    $('#lbBtn').onclick = () => act('leaderboard');
     $('#nextBtn').onclick = () => act('next');
   }
 }
@@ -581,19 +629,20 @@ function viewLeaderboard(changed) {
   const idx = H.room.current_idx; const last = idx + 1 >= H.room.total;
   const team = H.room.settings.team_mode;
   const top = H.players.slice(0, 5);
-  const sig = JSON.stringify(top.map(p => [p.id, p.score]));
+  const sig = JSON.stringify(top.map(p => [p.id, p.score, p.nickname]));
   if (changed) S.drumroll(1.2);
   if (changed || main.dataset.sig !== sig) {
     main.dataset.sig = sig;
     const delay = changed ? 1.2 : 0;
-    const indiv = `<div class="lb">${top.map((p, i) => `<div class="r" style="animation-delay:${delay + (4 - i) * 0.12}s"><span class="no">${i + 1}</span>
+    const indiv = `<div class="lb">${top.map((p, i) => `<div class="r" data-pid="${p.id}" title="눌러서 이름 바꾸기" style="cursor:pointer;animation-delay:${delay + (4 - i) * 0.12}s"><span class="no">${i + 1}</span>
       ${avatarOf(p, 46)}<span>${esc(p.nickname)}</span>${team && p.team != null ? `<span class="tm" style="background:${TEAM_COLORS[p.team]}">${TEAM_NAMES[p.team]}</span>` : ''}
       <span class="sc">${p.score.toLocaleString()}</span></div>`).join('')}</div>`;
     const teams = team ? `<div><div class="eyebrow" style="margin-bottom:10px">팀 순위 (평균)</div><div class="lb">${teamRanking().map((x, i) =>
       `<div class="r" style="animation-delay:${delay + i * 0.12}s"><span class="no">${i + 1}</span><span><span class="dot" style="background:${TEAM_COLORS[x.t]}"></span>${TEAM_NAMES[x.t]}</span>
        <span class="muted" style="font-size:15px">${x.n}명</span><span class="sc">${x.avg.toLocaleString()}</span></div>`).join('')}</div></div>` : '';
-    main.innerHTML = `<h1 class="head bigtitle">지금 순위</h1>
+    main.innerHTML = `<h1 class="head bigtitle">전체 순위</h1>
       ${team ? `<div class="lbgrid"><div><div class="eyebrow" style="margin-bottom:10px">개인 TOP 5</div>${indiv}</div>${teams}</div>` : indiv}`;
+    main.querySelectorAll('[data-pid]').forEach(el => el.onclick = () => openPlayer(el.dataset.pid));
   }
   if (changed) {
     controls.innerHTML = `<span class="hint">Q${idx + 1} / ${H.room.total}</span><span class="sp"></span>
@@ -630,6 +679,32 @@ function downloadCsv() {
   a.download = `퀴즈결과_${(H.room.set_title || '').replace(/[\\/:*?"<>|]/g, '')}_${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
 }
+
+/* ---------------- 참가자 이름 바꾸기 ---------------- */
+let pmId = null;
+function openPlayer(id) {
+  const p = H.players.find(x => x.id === id); if (!p) return;
+  pmId = id;
+  $('#pmAv').innerHTML = avatarOf(p, 72);
+  $('#pmName').value = p.nickname;
+  $('#pmKick').textContent = '내보내기'; $('#pmKick').dataset.sure = '';
+  $('#pmDlg').classList.remove('hidden'); setTimeout(() => $('#pmName').select(), 30);
+}
+function closePlayer() { $('#pmDlg').classList.add('hidden'); pmId = null; }
+$('#pmNo').onclick = closePlayer;
+$('#pmSave').onclick = async () => {
+  const v = $('#pmName').value.trim(); if (!v) return toast('이름을 넣어 주세요.');
+  const p = H.players.find(x => x.id === pmId);
+  if (p && p.nickname === v) return closePlayer();
+  await act('rename', { player_id: pmId, name: v });
+  if (H.players.some(x => x.id === pmId && x.nickname === v.replace(/\s+/g, ' ').slice(0, 12))) { toast('이름을 바꿨어요.'); closePlayer(); }
+};
+$('#pmName').onkeydown = e => { if (e.key === 'Enter') $('#pmSave').click(); if (e.key === 'Escape') closePlayer(); };
+$('#pmKick').onclick = () => {
+  const b = $('#pmKick');
+  if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = '정말 내보내기'; return; }
+  act('kick', { player_id: pmId }); closePlayer();
+};
 
 /* ---------------- 끝내기 ---------------- */
 function goHome() {

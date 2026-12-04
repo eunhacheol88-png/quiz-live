@@ -60,7 +60,12 @@
   .avtabs { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
   .avtabs button { padding: 7px 12px; border-radius: 999px; background: var(--surface2); border: 1px solid var(--line); font-weight: 700; font-size: 14px; }
   .avtabs button.on { background: var(--ink); color: var(--bg); border-color: transparent; }
-  .avgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; }
+  .avgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; width: 100%; }
+  .nickrow { display: flex; gap: 6px; align-items: center; }
+  .nickrow button.ed { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); font-size: 17px; }
+  .nickedit { display: flex; gap: 6px; width: 100%; max-width: 320px; }
+  .nickedit input { flex: 1; min-width: 0; height: 46px; border-radius: 12px; border: 2px solid var(--accent); padding: 0 12px; font-size: 18px; font-weight: 700; background: var(--surface); color: var(--ink); }
+  .nickedit button { height: 46px; padding: 0 14px; border-radius: 12px; border: 0; background: var(--accent); color: var(--on-accent, #111); font-weight: 800; }
   .avgrid button { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: var(--muted); font-weight: 600; }
   .avgrid button.on { box-shadow: 0 0 0 3px var(--accent) inset; }
   .sws { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
@@ -203,6 +208,7 @@ function topbar() {
   const t = S.me.team;
   if (!myAv) { myAv = QLAvatar.norm(S.me.avatar || QLAvatar.random()); if (!S.me.avatar) saveAvatar(); }
   $('#topNick').innerHTML = `<span class="av" style="display:inline-block;vertical-align:middle;margin-right:8px">${QLAvatar.svg(myAv, 30)}</span>` + (t !== null && t !== undefined ? `<span class="dot" style="background:${TEAM_COLORS[t]};margin-right:6px"></span>` : '') + esc(S.me.nickname);
+  const nb = document.getElementById('nickBadge'); if (nb && nb.textContent !== S.me.nickname) nb.textContent = S.me.nickname;
   $('#topScore').textContent = S.me.score.toLocaleString() + '점';
   const th = S.room.theme || {};
   const logo = $('#logo');
@@ -226,7 +232,22 @@ function teamBadge(t) {
   if (t === null || t === undefined) return '';
   return `<span class="team-badge"><span class="dot" style="background:${TEAM_COLORS[t]}"></span>${TEAM_NAMES[t]}</span>`;
 }
-const AV_TABS = [['f', '얼굴'], ['h', '머리'], ['e', '눈'], ['n', '코'], ['m', '입'], ['a', '꾸미기'], ['bg', '배경']];
+const AV_TABS = [['f', '얼굴'], ['h', '머리'], ['e', '눈'], ['n', '코'], ['m', '입'], ['k', '변신'], ['a', '꾸미기'], ['bg', '배경']];
+function editNick() {
+  const row = $('#nickRow'); if (!row) return;
+  row.outerHTML = `<form class="nickedit" id="nickForm"><input id="nickIn" maxlength="12" value="${esc(S.me.nickname)}" aria-label="새 이름"><button>바꾸기</button></form>`;
+  const inp = $('#nickIn'); inp.focus(); inp.select();
+  $('#nickForm').onsubmit = async e => {
+    e.preventDefault();
+    const v = inp.value.trim(); if (!v) return toast('이름을 넣어 주세요.');
+    if (v !== S.me.nickname) {
+      try { const r = await rpc('set_nickname', { p_player: me.player_id, p_secret: me.secret, p_name: v }); S.me.nickname = r.nickname; me.nickname = r.nickname; save(); toast('이름을 바꿨어요.'); }
+      catch (err) { return toast(errMsg(err)); }
+    }
+    $('#nickForm').outerHTML = `<div class="nickrow" id="nickRow"><div class="nick-badge" id="nickBadge">${esc(S.me.nickname)}</div><button class="ed" id="nickEd" title="이름 바꾸기">✎</button></div>`;
+    $('#nickEd').onclick = editNick; topbar();
+  };
+}
 function saveAvatar() {
   clearTimeout(avTimer);
   avTimer = setTimeout(() => { if (me) rpc('set_avatar', { p_player: me.player_id, p_secret: me.secret, p_avatar: myAv }).catch(() => {}); }, 450);
@@ -236,7 +257,7 @@ function viewWait() {
     <div class="msg head" style="font-size:26px">입장 완료!</div>
     <div class="avbox">
       <div class="avprev" id="avPrev"></div>
-      <div class="nick-badge">${esc(S.me.nickname)}</div>
+      <div class="nickrow" id="nickRow"><div class="nick-badge" id="nickBadge">${esc(S.me.nickname)}</div><button class="ed" id="nickEd" title="이름 바꾸기">✎</button></div>
       ${teamBadge(S.me.team)}
       <div class="sub">기다리는 동안 내 캐릭터를 꾸며 봐요</div>
       <div class="avtabs" id="avTabs">${AV_TABS.map(([k, l]) => `<button data-k="${k}">${l}</button>`).join('')}<button data-k="rand">🎲 랜덤</button></div>
@@ -245,6 +266,7 @@ function viewWait() {
     </div>
     <div class="sub" style="font-size:13px">선생님이 시작하면 문제가 나와요</div></div>`;
   drawAv();
+  $('#nickEd').onclick = editNick;
   main.querySelectorAll('#avTabs button').forEach(b => b.onclick = () => {
     if (b.dataset.k === 'rand') { myAv = QLAvatar.random(); saveAvatar(); return drawAv(true); }
     avTab = b.dataset.k; drawAv();
@@ -261,7 +283,7 @@ function drawAv(bump) {
   $('#avSw').innerHTML = colorKey ? C[colorKey].map((c, i) => `<button data-i="${i}" class="${myAv[colorKey] === i ? 'on' : ''}" style="background:${c}"></button>`).join('') : '';
   $('#avSw').querySelectorAll('button').forEach(b => b.onclick = () => { myAv[colorKey] = +b.dataset.i; saveAvatar(); drawAv(); });
   const list = P[avTab];
-  $('#avGrid').innerHTML = list ? list.map((o, i) => `<button data-i="${i}" class="${myAv[avTab] === i ? 'on' : ''}">${QLAvatar.svg(Object.assign({}, myAv, { [avTab]: i }), 58)}${o.label}</button>`).join('') : '';
+  $('#avGrid').innerHTML = list ? list.map((o, i) => `<button data-i="${i}" class="${myAv[avTab] === i ? 'on' : ''}">${QLAvatar.svg(Object.assign({}, myAv, { [avTab]: i }), 50)}${o.label}</button>`).join('') : '';
   $('#avGrid').querySelectorAll('button').forEach(b => b.onclick = () => { myAv[avTab] = +b.dataset.i; saveAvatar(); drawAv(true); });
 }
 function viewShout() {
