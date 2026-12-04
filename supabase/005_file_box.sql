@@ -1,0 +1,5 @@
+-- 임시 수업 파일함 (files/index.html, files/teacher.html, 서버 함수 file-box)
+-- 표: fb_classes(수업 코드, 보관 기간), fb_fails(IP별 틀린 횟수), fb_config(GitHub 저장소와 열쇠, 정리용 비밀값)
+-- 모든 표는 RLS로 잠겨 있고, 서버 함수(service role)만 읽고 써요.
+-- 자동 정리: pg_cron 'file-box-cleanup' 매시 7분 → fb_run_cleanup() → 서버 함수 cleanup
+-- (실제 적용은 수파베이스 migration file_box, file_box_cron 으로 했어요)

@@ -26,3 +26,16 @@
 ## 수파베이스 멈춤 방지
 `.github/workflows/keep-alive.yml`이 매주 월.목 오전 9시에 `quiz-live`, `vibe-expense` 두 프로젝트에 접속합니다.
 기록은 `keepalive.log`에 남습니다. 실패하면 GitHub에서 알림 메일이 옵니다.
+
+## 임시 수업 파일함
+구글드라이브로 설치 파일을 못 받을 때 쓰는 임시 다운로드 공간입니다.
+
+| 화면 | 주소 | 누가 |
+|---|---|---|
+| 학생 받기 (고정 링크) | `files/` | 학생 (수업 코드 6자리 입력) |
+| 강사 관리 | `files/teacher.html` | 강사 (퀴즈 앱과 같은 PIN) |
+
+- 파일은 비공개 저장소 `class-files`의 Release에 올립니다 (파일 하나 2GB까지).
+- 학생이 받기를 누르면 서버가 몇 분짜리 임시 다운로드 주소를 줍니다. 로그인 없음.
+- 보관 기간(기본 3일)이 지나면 매시간 자동 정리로 코드와 파일이 지워집니다.
+- 서버 함수: `supabase/functions/file-box`, 표 설명: `supabase/005_file_box.sql`

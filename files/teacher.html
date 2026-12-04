@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>수업 파일함 관리</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<style>
+  :root { --bg:#f5f5f7; --card:#fff; --ink:#1d1d1f; --muted:#6e6e73; --line:#e2e2e7; --accent:#0066cc; --danger:#d70015; --good:#248a3d; --warn:#b25e00; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; font-family:'Pretendard Variable',Pretendard,'Malgun Gothic',sans-serif; background:var(--bg); color:var(--ink); word-break:keep-all; -webkit-font-smoothing:antialiased; }
+  .bar { position:sticky; top:0; z-index:5; background:rgba(245,245,247,.92); backdrop-filter:blur(8px); border-bottom:1px solid var(--line); }
+  .bar-in { max-width:880px; margin:0 auto; padding:12px 20px; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .bar b { font-size:17px; }
+  main { max-width:880px; margin:0 auto; padding:28px 20px 80px; }
+  h2 { font-size:18px; margin:0 0 14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:22px; margin-bottom:18px; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; border:0; border-radius:10px; padding:11px 16px; font:inherit; font-weight:700; font-size:15px; cursor:pointer; background:var(--accent); color:#fff; text-decoration:none; }
+  .btn.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); }
+  .btn.danger { background:#fff; color:var(--danger); border:1px solid #f2c6ca; }
+  .btn.danger.sure { background:var(--danger); color:#fff; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  input[type=text], input[type=password], input[type=number] { font:inherit; font-size:16px; padding:11px 12px; border:1px solid var(--line); border-radius:10px; outline:none; width:100%; }
+  input:focus { border-color:var(--accent); }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .muted { color:var(--muted); }
+  .msg { min-height:20px; margin-top:10px; font-size:14px; }
+  .err { color:var(--danger); }
+  .ok { color:var(--good); }
+  .hidden { display:none !important; }
+  .login { max-width:400px; margin:12vh auto 0; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; }
+  .chip { border:1px solid var(--line); background:#fff; border-radius:999px; padding:9px 16px; font-weight:600; cursor:pointer; }
+  .chip.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .cls-head { display:flex; justify-content:space-between; gap:14px; align-items:flex-start; flex-wrap:wrap; }
+  .cls-name { font-size:19px; font-weight:700; }
+  .codebig { font-size:30px; font-weight:800; letter-spacing:.18em; color:var(--accent); }
+  .files { margin:14px 0; border-top:1px solid var(--line); }
+  .f { display:flex; justify-content:space-between; gap:10px; padding:10px 0; border-bottom:1px solid var(--line); font-size:15px; }
+  .f span:first-child { word-break:break-all; }
+  .note { background:#fff7ec; color:var(--warn); border-radius:10px; padding:10px 12px; font-size:14px; margin:10px 0; line-height:1.6; }
+  ol.steps { padding-left:20px; line-height:1.8; margin:8px 0 14px; }
+  ol.steps a { color:var(--accent); font-weight:600; }
+  /* 학생 화면에 띄우기 */
+  .show { position:fixed; inset:0; z-index:50; background:#0c0c0e; color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3vh; cursor:pointer; text-align:center; padding:4vh 4vw; }
+  .show .t { font-size:3.2vh; color:#bdbdc4; }
+  .show .u { font-size:4.6vh; font-weight:700; word-break:break-all; }
+  .show .c { font-size:15vh; font-weight:800; letter-spacing:.12em; color:#d4ff3a; line-height:1; }
+  .show .q { background:#fff; padding:1.6vh; border-radius:14px; }
+  .show .q img { display:block; width:26vh; height:26vh; image-rendering:pixelated; }
+  .show .x { font-size:2.2vh; color:#7d7d86; }
+</style>
+</head>
+<body>
+
+<!-- PIN 화면 -->
+<section id="loginView" class="login card hidden">
+  <h2>수업 파일함 관리</h2>
+  <p class="muted" style="margin-top:-6px">퀴즈 앱과 같은 강사 PIN을 넣어 주세요.</p>
+  <input id="pin" type="password" autocomplete="current-password" placeholder="강사 PIN">
+  <label class="row muted" style="margin-top:12px;font-size:14px"><input id="remember" type="checkbox"> 이 컴퓨터에서 기억하기</label>
+  <button id="loginBtn" class="btn" style="width:100%;margin-top:14px">들어가기</button>
+  <div id="loginMsg" class="msg"></div>
+</section>
+
+<!-- 관리 화면 -->
+<div id="appView" class="hidden">
+  <div class="bar"><div class="bar-in">
+    <b>수업 파일함 관리</b>
+    <div class="row">
+      <a id="studentLink" class="btn ghost" target="_blank">학생 페이지 열기</a>
+      <button id="fbScreenLockBtn" class="btn ghost">🔒 화면 잠그기</button>
+    </div>
+  </div></div>
+  <main>
+    <!-- 처음 한 번 설정 -->
+    <section id="setupCard" class="card hidden">
+      <h2>처음 한 번만 설정해 주세요</h2>
+      <div id="setupState" class="note"></div>
+      <ol class="steps">
+        <li><a id="newRepoLink" target="_blank">비공개 저장소 만들기</a> — 이름은 <b id="repoNameText">class-files</b>, <b>Private</b>로 만들어 주세요.</li>
+        <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank">GitHub 열쇠(토큰) 만들기</a>
+          <div class="muted" style="font-size:14px;line-height:1.7">
+            Repository access: <b>Only select repositories</b> → 위에서 만든 저장소 하나만 고르기<br>
+            Permissions → Repository permissions → <b>Contents: Read and write</b><br>
+            Expiration: 1년 정도로 정하고, 끝나면 새로 만들어 여기에 다시 넣으면 돼요.
+          </div>
+        </li>
+        <li>만든 열쇠를 아래에 붙여 넣고 등록을 눌러 주세요. 열쇠는 서버에만 보관되고 이 화면에 다시 보이지 않아요.</li>
+      </ol>
+      <div class="row">
+        <input id="ghToken" type="password" placeholder="github_pat_로 시작하는 열쇠" style="flex:1;min-width:240px">
+        <button id="tokenBtn" class="btn">등록</button>
+      </div>
+      <div id="tokenMsg" class="msg"></div>
+    </section>
+
+    <!-- 새 수업 -->
+    <section class="card">
+      <h2>새 수업 파일함 만들기</h2>
+      <div class="row" style="margin-bottom:14px">
+        <input id="clsName" type="text" maxlength="60" placeholder="수업 이름 (예: 12/8 직코LAB 설치)" style="flex:1;min-width:240px">
+      </div>
+      <div class="muted" style="margin-bottom:8px;font-size:14px">보관 기간 (지나면 파일과 코드가 자동으로 지워져요)</div>
+      <div class="chips" id="dayChips">
+        <button class="chip" data-d="1">1일</button>
+        <button class="chip on" data-d="3">3일</button>
+        <button class="chip" data-d="7">7일</button>
+        <button class="chip" data-d="custom">직접 입력</button>
+        <span id="customWrap" class="row hidden"><input id="customDays" type="number" min="1" max="30" value="14" style="width:90px"> 일 (최대 30일)</span>
+      </div>
+      <button id="createBtn" class="btn" style="margin-top:16px">만들기</button>
+      <div id="createMsg" class="msg"></div>
+    </section>
+
+    <h2 style="margin:28px 0 12px">진행 중인 파일함</h2>
+    <div id="list"><div class="card muted">불러오는 중...</div></div>
+  </main>
+</div>
+
+<div id="showView" class="show hidden" title="클릭하면 닫혀요">
+  <div class="t">아래 주소로 들어가서 수업 코드를 넣어 주세요</div>
+  <div class="u" id="showUrl"></div>
+  <div class="c" id="showCode"></div>
+  <div class="q" id="showQr"></div>
+  <div class="x">휴대폰은 QR을 찍으면 코드 없이 바로 열려요. 화면을 클릭하면 닫혀요</div>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://wogldvnngptlkplevjqu.supabase.co';
+const KEY = 'sb_publishable_in3H9gsMNCuAYjLQiWfQag_BbgIJkFa';
+const FN = SUPABASE_URL + '/functions/v1/file-box';
+const sb = window.supabase.createClient(SUPABASE_URL, KEY, { auth: { persistSession: false } });
+const $ = (id) => document.getElementById(id);
+const STUDENT_URL = new URL('./', location.href).href;
+const TK = 'fb_admin_token';
+let token = '';
+let locked = true;
+let repo = { owner: 'eunhacheol88-png', name: 'class-files' };
+let days = 3;
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sizeText = (b) => b >= 1073741824 ? (b / 1073741824).toFixed(1) + 'GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(b / 1024)) + 'KB';
+
+function getToken() { try { return sessionStorage.getItem(TK) || localStorage.getItem(TK) || ''; } catch (e) { return ''; } }
+function setToken(t, remember) {
+  try { sessionStorage.setItem(TK, t); if (remember) localStorage.setItem(TK, t); else localStorage.removeItem(TK); } catch (e) {}
+}
+function clearToken() { try { sessionStorage.removeItem(TK); localStorage.removeItem(TK); } catch (e) {} }
+
+async function call(body) {
+  const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY }, body: JSON.stringify({ ...body, token }) });
+  const d = await r.json();
+  if (d.error === 'need_login') { lockScreen(false); throw new Error('need_login'); }
+  return d;
+}
+
+// ───── 로그인과 화면 잠그기 ─────
+function showLogin(msg) {
+  locked = true;
+  $('appView').classList.add('hidden');
+  $('showView').classList.add('hidden');
+  $('loginView').classList.remove('hidden');
+  $('pin').value = '';
+  $('loginMsg').textContent = msg || '';
+  $('loginMsg').className = 'msg err';
+  setTimeout(() => $('pin').focus(), 50);
+}
+
+async function lockScreen(callServer) {
+  const t = token;
+  token = ''; clearToken();
+  if (callServer && t) { try { await sb.rpc('admin_logout', { p_token: t }); } catch (e) {} }
+  showLogin(callServer ? '' : '다시 로그인해 주세요.');
+}
+
+$('loginBtn').onclick = async () => {
+  const pin = $('pin').value;
+  if (!pin) return;
+  $('loginBtn').disabled = true; $('loginMsg').textContent = '확인하는 중...'; $('loginMsg').className = 'msg';
+  try {
+    const { data, error } = await sb.rpc('admin_login', { p_pin: pin });
+    if (error) {
+      $('loginMsg').textContent = /too_many/.test(error.message) ? '여러 번 틀려서 이 인터넷에서 잠시 막혔어요. 10분 뒤에 다시 하거나 휴대폰 핫스팟으로 바꿔 주세요.' : '연결이 불안정해요. 다시 눌러 주세요.';
+      $('loginMsg').className = 'msg err'; return;
+    }
+    if (!data) { $('loginMsg').textContent = 'PIN이 맞지 않아요.'; $('loginMsg').className = 'msg err'; return; }
+    token = data; setToken(data, $('remember').checked);
+    enterApp();
+  } finally { $('pin').value = ''; $('loginBtn').disabled = false; }
+};
+$('pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('loginBtn').click(); });
+$('fbScreenLockBtn').onclick = () => lockScreen(true);
+
+async function enterApp() {
+  locked = false;
+  $('loginView').classList.add('hidden');
+  $('appView').classList.remove('hidden');
+  $('studentLink').href = STUDENT_URL;
+  await loadStatus();
+  await loadList();
+}
+
+// ───── 처음 설정 ─────
+async function loadStatus() {
+  let d;
+  try { d = await call({ action: 'admin_status' }); } catch (e) { return; }
+  if (locked) return;
+  repo = { owner: d.owner, name: d.repo_name };
+  $('repoNameText').textContent = d.repo_name;
+  $('newRepoLink').href = `https://github.com/new?name=${encodeURIComponent(d.repo_name)}&visibility=private`;
+  const s = $('setupState');
+  if (d.repo === 'ok') { $('setupCard').classList.add('hidden'); return; }
+  $('setupCard').classList.remove('hidden');
+  if (d.repo === 'no_token') s.textContent = '아직 GitHub 열쇠가 없어요. 아래 순서대로 한 번만 해 주세요.';
+  else if (d.repo === 'public_repo') s.textContent = `${d.repo_name} 저장소가 공개(Public)로 되어 있어요. 저장소 Settings에서 Private로 바꿔 주세요.`;
+  else s.textContent = '저장소를 찾지 못했거나 열쇠가 만료됐어요. 저장소가 있는지 확인하고 새 열쇠를 등록해 주세요.';
+}
+
+$('tokenBtn').onclick = async () => {
+  const t = $('ghToken').value.trim();
+  if (!t) return;
+  $('tokenBtn').disabled = true; $('tokenMsg').textContent = '확인하는 중...'; $('tokenMsg').className = 'msg';
+  try {
+    const d = await call({ action: 'admin_set_token', gh_token: t });
+    $('ghToken').value = '';
+    if (d.ok) { $('tokenMsg').textContent = '등록됐어요.'; $('tokenMsg').className = 'msg ok'; await loadStatus(); await loadList(); }
+    else if (d.error === 'github_404') { $('tokenMsg').textContent = '저장소를 찾지 못했어요. 1번 저장소를 먼저 만들고, 열쇠에 그 저장소를 골랐는지 확인해 주세요.'; $('tokenMsg').className = 'msg err'; }
+    else if (d.error === 'github_401') { $('tokenMsg').textContent = '열쇠가 올바르지 않아요. 다시 복사해 주세요.'; $('tokenMsg').className = 'msg err'; }
+    else { $('tokenMsg').textContent = '등록하지 못했어요. (' + (d.error || '') + ')'; $('tokenMsg').className = 'msg err'; }
+  } catch (e) {} finally { $('tokenBtn').disabled = false; }
+};
+
+// ───── 새 수업 ─────
+$('dayChips').addEventListener('click', (e) => {
+  const c = e.target.closest('.chip'); if (!c) return;
+  document.querySelectorAll('#dayChips .chip').forEach((x) => x.classList.toggle('on', x === c));
+  const custom = c.dataset.d === 'custom';
+  $('customWrap').classList.toggle('hidden', !custom);
+  days = custom ? null : Number(c.dataset.d);
+});
+
+$('createBtn').onclick = async () => {
+  const d0 = days ?? Math.min(30, Math.max(1, Number($('customDays').value) || 3));
+  $('createBtn').disabled = true; $('createMsg').textContent = '만드는 중...'; $('createMsg').className = 'msg';
+  try {
+    const d = await call({ action: 'admin_create', name: $('clsName').value, days: d0 });
+    if (d.cls) {
+      $('clsName').value = '';
+      $('createMsg').textContent = `만들었어요. 코드 ${d.cls.code}. 이제 "파일 올리기"를 눌러 파일을 올려 주세요.`;
+      $('createMsg').className = 'msg ok';
+      await loadList();
+    } else { $('createMsg').textContent = '만들지 못했어요. 다시 눌러 주세요.'; $('createMsg').className = 'msg err'; }
+  } catch (e) {} finally { $('createBtn').disabled = false; }
+};
+
+// ───── 목록 ─────
+function leftText(iso) {
+  const ms = new Date(iso).getTime() - Date.now();
+  if (ms <= 0) return '곧 삭제';
+  const h = Math.floor(ms / 3600000);
+  if (h >= 24) return `${Math.floor(h / 24)}일 ${h % 24}시간 남음`;
+  if (h >= 1) return `${h}시간 남음`;
+  return `${Math.max(1, Math.floor(ms / 60000))}분 남음`;
+}
+const uploadUrl = (c) => `https://github.com/${repo.owner}/${repo.name}/releases/new?tag=${encodeURIComponent(c.tag)}&title=${encodeURIComponent(c.name)}`;
+const editUrl = (c) => `https://github.com/${repo.owner}/${repo.name}/releases/tag/${encodeURIComponent(c.tag)}`;
+let classes = [];
+
+async function loadList() {
+  let d;
+  try { d = await call({ action: 'admin_list' }); } catch (e) { return; }
+  if (locked) return;
+  repo = { owner: d.owner, name: d.repo_name };
+  classes = d.classes || [];
+  const el = $('list');
+  if (!classes.length) { el.innerHTML = '<div class="card muted">진행 중인 파일함이 없어요. 위에서 새로 만들어 주세요.</div>'; return; }
+  el.innerHTML = classes.map((c) => `
+    <div class="card" data-id="${c.id}">
+      <div class="cls-head">
+        <div>
+          <div class="cls-name">${esc(c.name)}</div>
+          <div class="muted" style="font-size:14px;margin-top:4px">${leftText(c.expires_at)}, ${new Date(c.expires_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })} 삭제 예정</div>
+        </div>
+        <div style="text-align:right"><div class="muted" style="font-size:13px">수업 코드</div><div class="codebig">${c.code}</div></div>
+      </div>
+      ${c.draft ? '<div class="note">GitHub에 <b>임시 저장(Draft)</b> 상태로 있어요. GitHub 화면에서 <b>Publish release</b>를 눌러야 학생이 받을 수 있어요.</div>' : ''}
+      <div class="files">
+        ${c.files.length ? c.files.map((f) => `<div class="f"><span>${esc(f.name)}</span><span class="muted">${sizeText(f.size)}</span></div>`).join('')
+          : '<div class="f muted">아직 올린 파일이 없어요. "파일 올리기"를 눌러 GitHub에 끌어다 놓고 Publish release를 눌러 주세요.</div>'}
+      </div>
+      <div class="row">
+        <a class="btn" target="_blank" href="${c.has_release ? editUrl(c) : uploadUrl(c)}">${c.has_release ? 'GitHub에서 파일 추가.수정' : '파일 올리기'}</a>
+        <button class="btn ghost" data-act="show">학생 화면에 띄우기</button>
+        <button class="btn ghost" data-act="refresh">새로고침</button>
+        <button class="btn ghost" data-act="extend">하루 연장</button>
+        <button class="btn danger" data-act="delete">지금 삭제</button>
+      </div>
+    </div>`).join('');
+}
+
+$('list').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const id = b.closest('[data-id]').dataset.id;
+  const c = classes.find((x) => x.id === id); if (!c) return;
+  const act = b.dataset.act;
+  if (act === 'show') return showStudent(c);
+  if (act === 'refresh') { b.disabled = true; await loadList(); return; }
+  if (act === 'extend') { b.disabled = true; try { await call({ action: 'admin_extend', id, days: 1 }); } catch (e) {} await loadList(); return; }
+  if (act === 'delete') {
+    if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = '한 번 더 누르면 삭제'; setTimeout(() => { b.classList.remove('sure'); b.textContent = '지금 삭제'; }, 4000); return; }
+    b.disabled = true; b.textContent = '삭제 중';
+    try { await call({ action: 'admin_delete', id }); } catch (e) {}
+    await loadList();
+  }
+});
+
+// ───── 학생 화면에 띄우기 (클릭하면 닫힘) ─────
+function showStudent(c) {
+  $('showUrl').textContent = STUDENT_URL.replace(/^https?:\/\//, '');
+  $('showCode').textContent = c.code;
+  const qr = qrcode(0, 'M');
+  qr.addData(STUDENT_URL + '?c=' + c.code);
+  qr.make();
+  $('showQr').innerHTML = qr.createImgTag(8, 0);
+  $('showView').classList.remove('hidden');
+}
+$('showView').onclick = () => $('showView').classList.add('hidden');
+
+// ───── 시작: 통행증이 있으면 확인부터 ─────
+(async function start() {
+  token = getToken();
+  if (!token) return showLogin('');
+  try { await call({ action: 'admin_status' }); } catch (e) { return; }
+  enterApp();
+})();
+</script>
+</body>
+</html>
