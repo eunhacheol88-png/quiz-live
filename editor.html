@@ -58,6 +58,7 @@
   <b style="font-size:18px">✏️ 문제 만들기</b>
   <span class="sp"></span>
   <a class="btn small" href="host.html" target="_blank" style="color:#1d1d2b">▶ 강사 진행 화면 열기</a>
+  <button class="btn small hidden" id="lockBtn" style="color:#1d1d2b" title="PIN 입력 화면으로 돌아가요">🔒 화면 잠그기</button>
 </header>
 <div class="wrap" id="app"></div>
 <div class="savebar hidden" id="savebar">
@@ -73,8 +74,20 @@
 <script>
 const { rpc, esc, $, toast, errMsg, SHAPES, TYPE_LABEL } = QL;
 const app = $('#app');
-const PIN_KEY = 'ql_admin_pin';
-let pin = localStorage.getItem(PIN_KEY) || '';
+// 강사 PIN은 브라우저에 저장하지 않아요. PIN이 맞으면 서버가 12시간짜리 통행증(토큰)을 주고 그것만 저장해요.
+const TOK_KEY = 'ql_admin_tok';
+try { localStorage.removeItem('ql_admin_pin'); } catch (_) {}
+let pin = localStorage.getItem(TOK_KEY) || sessionStorage.getItem(TOK_KEY) || '';
+function saveTok(t, remember) { try { localStorage.removeItem(TOK_KEY); sessionStorage.removeItem(TOK_KEY); (remember ? localStorage : sessionStorage).setItem(TOK_KEY, t); } catch (_) {} }
+function clearTok() { try { localStorage.removeItem(TOK_KEY); sessionStorage.removeItem(TOK_KEY); } catch (_) {} pin = ''; }
+async function lockScreen() {
+  if (dirty && !confirm('저장하지 않은 내용이 사라져요. 잠글까요?')) return;
+  dirty = false;
+  const t = pin; clearTok(); cur = null;
+  try { await rpc('admin_logout', { p_token: t }); } catch (_) {}
+  gate();
+}
+$('#lockBtn').onclick = lockScreen;
 let cur = null;   // {id, title, questions}
 let dirty = false;
 const COLORS = ['#ff5c5c', '#4d8dff', '#e8a317', '#22b573', '#9b6bff', '#ff8a3d'];
@@ -85,12 +98,12 @@ window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); 
 
 /* ---------- PIN ---------- */
 async function gate() {
-  $('#savebar').classList.add('hidden');
+  $('#savebar').classList.add('hidden'); $('#lockBtn').classList.add('hidden');
   let st = { has_pin: true };
   try { st = await rpc('admin_status'); } catch (e) { toast(errMsg(e)); }
   if (pin) {
     try { if (await rpc('admin_check', { p_pin: pin })) return showList(); } catch (e) {}
-    localStorage.removeItem(PIN_KEY); pin = '';
+    clearTok();
   }
   app.innerHTML = `<div class="card" style="max-width:440px;margin:8vh auto">
     ${st.has_pin ? `<h1 class="head">강사 PIN 넣기</h1>
@@ -99,7 +112,7 @@ async function gate() {
       <button class="btn primary big" id="go" style="width:100%;margin-top:14px">들어가기</button>`
     : `<h1 class="head">강사 PIN 만들기</h1>
       <p style="color:#666">처음 한 번만 만들어요. 문제 만들기와 강사 진행 화면에 들어갈 때 써요. 학생에게는 알려주지 마세요.</p>
-      <input class="input" id="p1" type="password" inputmode="numeric" placeholder="PIN (4자리 이상)">
+      <input class="input" id="p1" type="password" inputmode="numeric" placeholder="PIN (6자리 이상)">
       <input class="input" id="p2" type="password" inputmode="numeric" placeholder="한 번 더" style="margin-top:8px">
       <label class="check" style="display:flex;gap:8px;margin-top:12px;font-weight:600"><input type="checkbox" id="rem" checked> 이 기기에서 기억하기</label>
       <button class="btn primary big" id="go" style="width:100%;margin-top:14px">만들기</button>`}
@@ -109,9 +122,12 @@ async function gate() {
     try {
       if (!st.has_pin) {
         if (a !== $('#p2').value.trim()) return toast('두 PIN이 달라요.');
+        if (a.length < 6) return toast('PIN은 6자리 이상으로 정해 주세요.');
         await rpc('admin_setup', { p_pin: a });
-      } else if (!(await rpc('admin_check', { p_pin: a }))) return toast('PIN이 맞지 않아요.');
-      pin = a; if ($('#rem').checked) localStorage.setItem(PIN_KEY, a);
+      }
+      const tok = await rpc('admin_login', { p_pin: a });
+      if (!tok) return toast('PIN이 맞지 않아요.');
+      pin = tok; saveTok(tok, $('#rem').checked);
       showList();
     } catch (e) { toast(errMsg(e)); }
   };
@@ -122,11 +138,12 @@ async function gate() {
 
 /* ---------- 목록 ---------- */
 async function showList() {
+  $('#lockBtn').classList.remove('hidden');
   if (dirty && !confirm('저장하지 않은 내용이 사라져요. 목록으로 갈까요?')) return;
   setDirty(false); cur = null;
   $('#savebar').classList.add('hidden');
   let sets = [];
-  try { sets = await rpc('admin_list_sets', { p_pin: pin }); } catch (e) { toast(errMsg(e)); if (/bad_pin/.test(e.message)) { localStorage.removeItem(PIN_KEY); pin = ''; return gate(); } }
+  try { sets = await rpc('admin_list_sets', { p_pin: pin }); } catch (e) { toast(errMsg(e)); if (/bad_pin/.test(e.message)) { clearTok(); return gate(); } }
   app.innerHTML = `<div style="display:flex;align-items:center;gap:10px"><h1 class="head">내 퀴즈 세트</h1><span style="flex:1"></span>
     <button class="btn primary" id="newSet">+ 새 퀴즈 세트</button></div>
     <div class="setlist">${sets.length ? sets.map(s => `<div class="setrow">
@@ -143,7 +160,7 @@ async function showList() {
       <span style="font-size:13px">엑셀(.xlsx), 퀴즈 파일(.json), CSV 파일을 올리면 퀴즈 세트가 자동으로 만들어져요. 파일 이름이 퀴즈 이름이 돼요.</span></div>
     <div style="margin-top:30px;color:#888;font-size:14px">
       <button class="btn small" id="chPin">강사 PIN 바꾸기</button>
-      <button class="btn small" id="logout">이 기기에서 PIN 잊기</button></div>`;
+      <button class="btn small" id="logout">🔒 화면 잠그기</button></div>`;
   $('#newSet').onclick = () => openSet({ id: null, title: '새 퀴즈', questions: [blankQ('mc')] }, true);
   app.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
     const id = b.dataset.id;
@@ -155,7 +172,7 @@ async function showList() {
       if (b.dataset.a === 'del') { if (!confirm('이 세트를 삭제할까요? 되돌릴 수 없어요.')) return; await rpc('admin_delete_set', { p_pin: pin, p_id: id }); toast('삭제했어요.'); showList(); }
     } catch (e) { toast(errMsg(e)); }
   });
-  $('#logout').onclick = () => { localStorage.removeItem(PIN_KEY); pin = ''; gate(); };
+  $('#logout').onclick = lockScreen;
   const dz = $('#drop');
   dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
   dz.addEventListener('dragleave', () => dz.classList.remove('over'));
@@ -188,9 +205,12 @@ function openPinDlg() {
       if (n === o) return m.textContent = '지금 PIN과 다른 PIN으로 정해 주세요.';
       $('#pSave').disabled = true; m.textContent = '';
       try {
-        await rpc('admin_change_pin', { p_pin: o, p_new: n });
-        pin = n; localStorage.removeItem(PIN_KEY);
-        d.remove(); toast('PIN을 바꿨어요. 이 기기에 저장된 예전 PIN도 지웠어요.');
+        const ok = await rpc('admin_change_pin', { p_pin: o, p_new: n });
+        if (!ok) { m.textContent = '지금 PIN이 맞지 않아요.'; $('#pSave').disabled = false; return; }
+        const remember = !!localStorage.getItem(TOK_KEY);
+        const tok = await rpc('admin_login', { p_pin: n });
+        if (tok) { pin = tok; saveTok(tok, remember); }
+        d.remove(); toast('PIN을 바꿨어요. 다른 컴퓨터에 열려 있던 강사 화면은 새 PIN을 다시 넣어야 해요.');
       } catch (err) { m.textContent = /bad_pin/.test(err.message || '') ? '지금 PIN이 맞지 않아요.' : errMsg(err); $('#pSave').disabled = false; }
     };
   }

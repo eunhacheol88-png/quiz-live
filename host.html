@@ -150,6 +150,7 @@
   <select class="trk" id="trackSel" title="문제 풀 때 나오는 음악"></select>
   <span class="vol"><button class="iconbtn" id="sndBtn" title="효과음 켜기/끄기"></button><input type="range" id="sndVol" min="0" max="1" step="0.05" title="소리 크기"></span>
   <button class="iconbtn" id="fsBtn" title="전체 화면">⛶ 전체 화면</button>
+  <button class="iconbtn hidden" id="screenLock" title="PIN 입력 화면으로 돌아가요. 진행 중인 퀴즈는 그대로 이어져요">🔒 잠그기</button>
   <button class="iconbtn hidden" id="quitBtn" title="퀴즈를 완전히 끝내고 첫 화면으로">■ 끝내기</button>
 </header>
 <div class="qmodal hidden" id="pmDlg"><div class="qbox">
@@ -175,9 +176,13 @@
 const { rpc, sb, esc, $, toast, errMsg, TEAM_NAMES, TEAM_COLORS, SHAPES, SCALE_LABELS, TYPE_LABEL } = QL;
 const S = QLSound;
 const main = $('#main'), controls = $('#controls');
-const PIN_KEY = 'ql_admin_pin', HOST_KEY = 'ql_host';
-let adminPin = localStorage.getItem(PIN_KEY) || '';
-let host = null, H = null;
+// 강사 PIN은 저장하지 않아요. 서버가 준 12시간짜리 통행증(토큰)만 저장해요.
+const TOK_KEY = 'ql_admin_tok', HOST_KEY = 'ql_host';
+try { localStorage.removeItem('ql_admin_pin'); } catch (_) {}
+let adminPin = localStorage.getItem(TOK_KEY) || sessionStorage.getItem(TOK_KEY) || '';
+function saveTok(t, remember) { try { localStorage.removeItem(TOK_KEY); sessionStorage.removeItem(TOK_KEY); (remember ? localStorage : sessionStorage).setItem(TOK_KEY, t); } catch (_) {} }
+function clearTok() { try { localStorage.removeItem(TOK_KEY); sessionStorage.removeItem(TOK_KEY); } catch (_) {} adminPin = ''; }
+let host = null, H = null, locked = false;
 let channel = null, pollTimer = null, tickTimer = null;
 let offset = 0, autoRevealDone = -1, viewKey = '', lastPlayers = 0, lastAnswered = 0, timeupPlayed = -1;
 
@@ -206,6 +211,7 @@ const avatarOf = (p, size) => QLAvatar.svg(p && p.avatar, size);
 /* ---------------- PIN ---------------- */
 async function askPin() {
   QL.applyTheme({ name: 'basic' }); controls.innerHTML = '';
+  ['#screenLock', '#quitBtn', '#hPin', '#hCount'].forEach(k => $(k).classList.add('hidden'));
   let st = { has_pin: true };
   try { st = await rpc('admin_status'); } catch (e) {}
   main.innerHTML = `<div style="max-width:420px;margin:8vh auto;width:100%" class="card">
@@ -220,10 +226,10 @@ async function askPin() {
   const go = async () => {
     const p = $('#pin').value.trim();
     try {
-      if (!(await rpc('admin_check', { p_pin: p }))) return toast('PIN이 맞지 않아요.');
-      adminPin = p;
-      if ($('#remember').checked) localStorage.setItem(PIN_KEY, p); else localStorage.removeItem(PIN_KEY);
-      showSetup();
+      const tok = await rpc('admin_login', { p_pin: p });
+      if (!tok) return toast('PIN이 맞지 않아요.');
+      adminPin = tok; saveTok(tok, $('#remember').checked);
+      boot();
     } catch (e) { toast(errMsg(e)); }
   };
   $('#ok').onclick = go; $('#pin').onkeydown = e => { if (e.key === 'Enter') go(); };
@@ -241,7 +247,7 @@ async function showSetup() {
   setHeader();
   let sets = [];
   try { sets = await rpc('admin_list_sets', { p_pin: adminPin }); }
-  catch (e) { if (/bad_pin/.test(e.message)) { localStorage.removeItem(PIN_KEY); return askPin(); } toast(errMsg(e)); }
+  catch (e) { if (/bad_pin/.test(e.message)) { clearTok(); return askPin(); } toast(errMsg(e)); }
   if (!sets.find(s => s.id === setup.set_id)) setup.set_id = sets[0] && sets[0].id;
   const titleOf = id => ((sets.find(x => x.id === id) || {}).title || '');
   if (!setup.org_custom || !setup.org) { setup.org = titleOf(setup.set_id); setup.org_custom = false; }
@@ -285,7 +291,7 @@ async function showSetup() {
       </div>
       <label class="check"><input type="checkbox" id="autoRev" ${setup.auto_reveal ? 'checked' : ''}> 모두 답하거나 시간이 끝나면 정답 자동 공개</label>
       <button class="btn primary big" id="create" style="width:100%;margin-top:20px">방 만들기</button>
-      <div style="text-align:right;margin-top:8px"><button class="btn ghost small" id="logout" style="border:0;color:var(--muted)">PIN 잊기 (로그아웃)</button></div>
+      <div style="text-align:right;margin-top:8px"><button class="btn ghost small" id="logout" style="border:0;color:var(--muted)">🔒 화면 잠그기</button></div>
     </div></div>`;
   controls.innerHTML = '';
   const bindOpt = (id, key, cast) => {
@@ -319,7 +325,7 @@ async function showSetup() {
     catch (err) { toast('로고를 올리지 못했어요.'); }
   };
   $('#logoDel').onclick = () => { setup.logo = ''; $('#logoPrev').style.display = 'none'; $('#logoDel').classList.add('hidden'); afterChange(); };
-  $('#logout').onclick = () => { localStorage.removeItem(PIN_KEY); adminPin = ''; askPin(); };
+  $('#logout').onclick = lockScreen;
   $('#create').onclick = async () => {
     if (!setup.set_id) return toast('퀴즈 세트를 골라 주세요.');
     $('#create').disabled = true;
@@ -347,6 +353,7 @@ function setHeader(theme) {
 /* ---------------- 실시간 진행 ---------------- */
 function cleanupLive() { clearTimeout(pollTimer); clearInterval(tickTimer); if (channel) sb.removeChannel(channel); channel = null; }
 function startLive() {
+  if (locked) return;
   cleanupLive(); $('#quitBtn').classList.remove('hidden');
   channel = sb.channel('room-' + host.room_id, { config: { broadcast: { self: false } } }).subscribe();
   load();
@@ -354,9 +361,11 @@ function startLive() {
 function ping() { if (channel) channel.send({ type: 'broadcast', event: 'state', payload: { t: Date.now() } }).catch(() => {}); }
 async function load() {
   clearTimeout(pollTimer);
+  if (locked) return;
   try {
     const s = await rpc('host_state', { p_token: host.token });
     offset = new Date(s.now).getTime() - Date.now();
+    if (locked) return;
     H = s; render();
   } catch (e) {
     if (/not_found/.test(e.message || '')) { localStorage.removeItem(HOST_KEY); host = null; return showSetup(); }
@@ -366,7 +375,7 @@ async function load() {
 }
 let busy = false;
 async function act(action, arg) {
-  if (busy) return; busy = true;
+  if (busy || locked) return; busy = true;
   try {
     const s = await rpc('host_action', { p_token: host.token, p_action: action, p_arg: arg || {} });
     offset = new Date(s.now).getTime() - Date.now();
@@ -722,8 +731,24 @@ $('#quitBtn').onclick = () => $('#quitDlg').classList.remove('hidden');
 $('#quitNo').onclick = () => $('#quitDlg').classList.add('hidden');
 $('#quitYes').onclick = quitRoom;
 
+/* ---------------- 화면 잠그기 ---------------- */
+async function lockScreen() {
+  locked = true; cleanupLive(); try { S.stopMusic(); } catch (_) {} clearTimeout(revTimer);
+  ['#quitDlg', '#pmDlg'].forEach(k => $(k).classList.add('hidden'));
+  const t = adminPin; clearTok(); H = null; viewKey = '';
+  try { await rpc('admin_logout', { p_token: t }); } catch (_) {}
+  askPin();
+}
+$('#screenLock').onclick = lockScreen;
+
 /* ---------------- 시작 ---------------- */
-(async function init() {
+// 먼저 강사 확인. 통과해야 진행 중인 퀴즈도 이어서 볼 수 있어요.
+async function boot() {
+  locked = false;
+  if (!adminPin) return askPin();
+  try { if (!(await rpc('admin_check', { p_pin: adminPin }))) { clearTok(); return askPin(); } }
+  catch (e) { if (/too_many/.test(e.message || '')) { clearTok(); return askPin(); } }
+  $('#screenLock').classList.remove('hidden');
   try { host = JSON.parse(localStorage.getItem(HOST_KEY) || 'null'); } catch (_) { host = null; }
   if (host) {
     try {
@@ -731,7 +756,7 @@ $('#quitYes').onclick = quitRoom;
       if (s.room.status !== 'ended') {
         const stLabel = { lobby: '학생 입장 중', question: '문제 진행 중', reveal: '정답 공개 중', leaderboard: '순위 보는 중' }[s.room.status] || '진행 중';
         main.innerHTML = `<div class="resume card"><div class="muted">이 컴퓨터에서 진행하던 퀴즈가 남아 있어요</div>
-          <div class="big2">${esc(s.room.set_title || '')}<br><span class="muted" style="font-size:16px">PIN ${esc(s.room.pin || host.pin || '')}  |  ${esc(stLabel)}  |  ${s.players.length}명</span></div>
+          <div class="big2">${esc(s.room.set_title || '')}<br><span class="muted" style="font-size:16px">방 번호 ${esc(s.room.pin || host.pin || '')}  |  ${esc(stLabel)}  |  ${s.players.length}명</span></div>
           <div class="qacts" style="justify-content:center"><button class="btn ghost" id="rsEnd">끝내고 처음으로</button><button class="btn primary" id="rsGo">이어서 진행</button></div></div>`;
         controls.innerHTML = '';
         $('#rsGo').onclick = () => { lastPlayers = s.players.length; startLive(); };
@@ -741,10 +766,9 @@ $('#quitYes').onclick = quitRoom;
     } catch (_) {}
     localStorage.removeItem(HOST_KEY); host = null;
   }
-  if (!adminPin) return askPin();
-  try { if (!(await rpc('admin_check', { p_pin: adminPin }))) { localStorage.removeItem(PIN_KEY); return askPin(); } } catch (_) {}
   showSetup();
-})();
+}
+boot();
 </script>
 </body>
 </html>
