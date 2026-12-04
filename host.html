@@ -126,6 +126,9 @@
   select.trk option { color: #111; }
   .vol { display: flex; align-items: center; gap: 6px; }
   .vol input { width: 80px; accent-color: var(--accent); }
+  #feed { position: fixed; left: 18px; bottom: 86px; z-index: 20; display: grid; gap: 6px; max-width: min(460px, 40vw); pointer-events: none; }
+  #feed div { background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; font-weight: 700; font-size: 17px; animation: fadeUp .4s both; box-shadow: var(--shadow); }
+  #feed div:first-child { border-color: var(--accent); }
   .qmodal { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; z-index: 50; }
   .qmodal.hidden { display: none; }
   .qbox { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; padding: 24px; width: min(440px, 92vw); }
@@ -237,7 +240,7 @@ async function askPin() {
 }
 
 /* ---------------- 방 설정 ---------------- */
-const setup = { set_id: null, team_mode: false, team_count: 2, team_pick: 'auto', theme: 'basic', org: '', accent: '', logo: '', auto_reveal: true, phone_view: 'full', short_url: '숏.한국/빵/퀴즈', org_custom: false };
+const setup = { set_id: null, team_mode: false, team_count: 2, team_pick: 'auto', theme: 'basic', org: '', accent: '', logo: '', auto_reveal: true, phone_view: 'full', short_url: '숏.한국/빵/퀴즈', org_custom: false, mode: 'classic', attack: true, warmup: false };
 async function showSetup() {
   cleanupLive(); S.stopTension();
   $('#hPin').classList.add('hidden'); $('#hCount').classList.add('hidden');
@@ -262,6 +265,14 @@ async function showSetup() {
     </div>
     <div class="card">
       <h2 class="head">진행 방식</h2>
+      <label class="lbl">게임 모드</label>
+      <div class="opt" id="optMode"><button data-v="classic">기본 퀴즈</button><button data-v="treasure">💰 보물 쟁탈전</button></div>
+      <div id="treasureOpts">
+        <p class="hint">맞히면 보물 주머니 3개 중 하나를 골라 별을 모아요. 슬쩍(남의 별 25% 가져오기)과 자리바꿈(별을 통째로 바꾸기)이 나올 수 있어요. 순위는 별로 정해요.</p>
+        <label class="check"><input type="checkbox" id="attackOn" ${setup.attack !== false ? 'checked' : ''}> 슬쩍과 자리바꿈 켜기 (끄면 별 얻기만 나와요)</label>
+      </div>
+      <label class="check"><input type="checkbox" id="warmupOn" ${setup.warmup ? 'checked' : ''}> 시작 전에 🧪 연습 문제 하나 넣기 (점수 없음)</label>
+      <div id="teamWrap">
       <label class="lbl">개인전 / 팀전</label>
       <div class="opt" id="optTeam"><button data-v="0">개인전</button><button data-v="1">팀전</button></div>
       <div id="teamOpts">
@@ -270,7 +281,7 @@ async function showSetup() {
         <label class="lbl">팀 나누기</label>
         <div class="opt" id="optPick"><button data-v="auto">자동으로 고르게</button><button data-v="choose">학생이 직접 고르기</button></div>
         <p class="hint">팀 점수는 팀원 평균이라 인원이 달라도 공정해요.</p>
-      </div>
+      </div></div>
       <label class="lbl">학생 폰에 보일 내용</label>
       <div class="opt" id="optView">${Object.entries(QL.PHONE_VIEW).map(([k, v]) => `<button data-v="${k}">${v}</button>`).join('')}</div>
       <label class="lbl">화면 테마</label>
@@ -301,11 +312,17 @@ async function showSetup() {
     draw();
   };
   const afterChange = () => {
+    if (setup.mode === 'treasure') setup.team_mode = false;
+    $('#teamWrap').style.display = setup.mode === 'treasure' ? 'none' : '';
+    $('#treasureOpts').style.display = setup.mode === 'treasure' ? '' : 'none';
     $('#teamOpts').style.display = setup.team_mode ? '' : 'none';
     QL.applyTheme({ name: setup.theme, accent: setup.accent }); setHeader();
     $('#themeDesc').textContent = QL.THEMES[setup.theme].desc;
     localStorage.setItem('ql_setup', JSON.stringify(setup));
   };
+  bindOpt('#optMode', 'mode', v => v);
+  $('#attackOn').onchange = e => { setup.attack = e.target.checked; afterChange(); };
+  $('#warmupOn').onchange = e => { setup.warmup = e.target.checked; afterChange(); };
   bindOpt('#optTeam', 'team_mode', v => v === '1' || v === true);
   bindOpt('#optTeamN', 'team_count', v => +v);
   bindOpt('#optPick', 'team_pick', v => v);
@@ -332,6 +349,7 @@ async function showSetup() {
     const settings = {
       team_mode: setup.team_mode, team_count: setup.team_count, team_pick: setup.team_pick,
       auto_reveal: setup.auto_reveal, max_players: 190,
+      mode: setup.mode || 'classic', attack: setup.attack !== false, warmup: !!setup.warmup,
       theme: { name: setup.theme, org: setup.org || titleOf(setup.set_id), accent: setup.accent || null, logo: setup.logo || null, phone_view: setup.phone_view, short_url: setup.short_url || '' }
     };
     try {
@@ -348,6 +366,63 @@ function setHeader(theme) {
   $('#hSub').textContent = H ? H.room.set_title : '';
   const lg = $('#logo');
   if (theme.logo) { lg.src = theme.logo; lg.classList.remove('hidden'); } else lg.classList.add('hidden');
+}
+
+/* ---------------- 점수 반영, 보물 ---------------- */
+const isTreasure = () => H && (H.room.settings.mode === 'treasure');
+const scoreable = q => q && (q.type === 'mc' || q.type === 'ox' || q.type === 'shout');
+function scoreBtnHtml(q) {
+  if (!scoreable(q)) return '';
+  const on = H.room.scored !== false;
+  return `<button class="btn ${on ? '' : 'ghost'}" id="scoreTgl" title="이 문제 점수를 순위에 넣을지 정해요. 정답 공개 뒤에 바꿔도 돼요">${on ? '점수 반영 ON' : '🧪 점수 반영 OFF'}</button>`;
+}
+function bindScoreBtn() {
+  const b = $('#scoreTgl'); if (!b) return;
+  b.onclick = async () => {
+    const on = !(H.room.scored !== false);
+    await act('score', { idx: H.room.current_idx, on });
+    const nb = $('#scoreTgl'); if (nb) { const now = H.room.scored !== false; nb.textContent = now ? '점수 반영 ON' : '🧪 점수 반영 OFF'; nb.classList.toggle('ghost', !now); }
+    toast(on ? '이 문제 점수를 순위에 넣었어요.' : '이 문제 점수를 빼고 순위를 다시 계산했어요.');
+  };
+}
+const starsOf = p => (p && p.stars) || 0;
+function rankedPlayers() { return isTreasure() ? [...H.players].sort((a, b) => starsOf(b) - starsOf(a)) : H.players; }
+function feedText(f) {
+  const w = esc(f.who), t = esc(f.target || '');
+  if (f.kind === 'gain') return `💰 ${w}님 별 +${f.delta}`;
+  if (f.kind === 'double') return `✨ ${w}님 별 두 배! +${f.delta}`;
+  if (f.kind === 'steal') return `🫳 ${w}님이 ${t}님의 별 ${f.delta}개를 슬쩍!`;
+  if (f.kind === 'swap') return `🔄 ${w}님과 ${t}님이 별을 통째로 바꿨어요`;
+  if (f.kind === 'bonus') return `🏅 ${w}님 외치기 보너스 별 +${f.delta}`;
+  return `💨 ${w}님 꽝!`;
+}
+function drawFeed() {
+  let el = document.getElementById('feed');
+  const show = isTreasure() && H.feed && H.feed.length && ['reveal', 'leaderboard'].includes(H.room.status);
+  if (!show) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'feed'; document.body.appendChild(el); }
+  const html = H.feed.slice(0, 5).map(feedText).map(t => `<div>${t}</div>`).join('');
+  if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+}
+// 외치기 점수 주기
+function openBonus() {
+  let d = document.getElementById('bonusDlg');
+  if (!d) { d = document.createElement('div'); d.id = 'bonusDlg'; d.className = 'qmodal'; document.body.appendChild(d); }
+  d.classList.remove('hidden');
+  const draw = () => {
+    const got = new Set(H.bonus_ids || []);
+    const team = H.room.settings.team_mode;
+    d.innerHTML = `<div class="qbox" style="width:min(760px,94vw)"><h3>🏅 외치기 점수 주기</h3>
+      <p>잘 외친 사람을 누르면 +500점${isTreasure() ? ' (별 +50)' : ''}이에요. 여러 번 줄 수 있어요.</p>
+      <div class="players" style="max-height:46vh;overflow:auto;margin-bottom:14px">${H.players.map(p => `<span class="p" data-id="${p.id}" style="cursor:pointer">${avatarOf(p, 30)}${esc(p.nickname)}${got.has(p.id) ? ' ✓' : ''}</span>`).join('') || '<span class="muted">아직 참가자가 없어요</span>'}</div>
+      ${team ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">${teamRanking().map(x => `<button class="btn" data-team="${x.t}"><span class="dot" style="background:${TEAM_COLORS[x.t]}"></span>${TEAM_NAMES[x.t]} 전원 +500</button>`).join('')}</div>` : ''}
+      <div class="qacts"><button class="btn" id="bAll">모두에게 참여 점수 +300</button><span style="flex:1"></span><button class="btn primary" id="bClose">닫기</button></div></div>`;
+    d.querySelectorAll('[data-id]').forEach(el => el.onclick = async () => { await act('bonus', { player_ids: [el.dataset.id], points: 500 }); S.plus(); draw(); });
+    d.querySelectorAll('[data-team]').forEach(el => el.onclick = async () => { await act('bonus', { player_ids: H.players.filter(p => p.team === +el.dataset.team).map(p => p.id), points: 500 }); S.plus(); toast('팀 전원에게 점수를 줬어요.'); draw(); });
+    $('#bAll').onclick = async () => { await act('bonus', { all: true, points: 300 }); S.plus(); toast('모두에게 참여 점수를 줬어요.'); draw(); };
+    $('#bClose').onclick = () => d.classList.add('hidden');
+  };
+  draw();
 }
 
 /* ---------------- 실시간 진행 ---------------- */
@@ -398,6 +473,7 @@ function render() {
   const changed = key !== viewKey; viewKey = key;
   if (changed && st !== 'question') { S.stopTension(); clearInterval(tickTimer); }
   if (changed && st !== 'reveal') clearTimeout(revTimer);
+  drawFeed();
   if (st === 'lobby') return viewLobby(changed);
   if (st === 'question') return curQ().type === 'shout' ? viewShout(changed) : viewQuestion(changed);
   if (st === 'reveal') return viewReveal(changed);
@@ -468,7 +544,7 @@ function viewQuestion(changed) {
     lastAnswered = 0;
     main.innerHTML = `<div class="qwrap">
       <div class="qhead"><span class="eyebrow">Q${idx + 1} / ${total}</span><span class="pill" style="font-size:13px;padding:4px 10px">${TYPE_LABEL[q.type] || ''}</span>
-        ${q.double ? '<span class="badge2x">점수 2배</span>' : ''}</div>
+        ${q.double ? '<span class="badge2x">점수 2배</span>' : ''}${scoreable(q) && H.room.scored === false ? '<span class="badge2x" style="background:var(--surface2);color:var(--ink)">🧪 연습</span>' : ''}</div>
       <div class="qtext fadeup">${esc(q.text)}</div>
       <div class="qmid">
         <div>${timed ? `<div class="ring" id="ring"><svg width="150" height="150"><circle cx="75" cy="75" r="66" stroke="var(--line)" stroke-width="10" fill="none"/>
@@ -481,8 +557,9 @@ function viewQuestion(changed) {
     </div>`;
     controls.innerHTML = `<span class="hint">방 번호 ${H.room.pin}</span><span class="sp"></span>
       ${timed ? `<span class="timebtns"><button class="btn" id="tMinus">− 10초</button><button class="btn" id="tPlus">+ 10초</button></span>` : ''}
+      ${scoreBtnHtml(q)}
       <button class="btn primary big" id="revealBtn">${survey ? '결과 보기' : '정답 공개'}</button>`;
-    $('#revealBtn').onclick = () => act('reveal');
+    $('#revealBtn').onclick = () => act('reveal'); bindScoreBtn();
     if (timed) {
       const adj = async d => {
         await act('time', { delta: d }); (d > 0 ? S.plus : S.minus)();
@@ -531,7 +608,10 @@ function viewShout(changed) {
   draw();
   controls.innerHTML = `<span class="hint">Q${idx + 1} / ${H.room.total}  |  외치기</span><span class="sp"></span>
     <button class="btn big" id="shuf">🔀 순서 섞어 한 번 더</button>
+    ${scoreBtnHtml(q)}<button class="btn big" id="bonusBtn">🏅 점수 주기</button>
     <button class="btn primary big" id="nextBtn">${last ? '최종 결과' : '다음 문제'}</button>`;
+  bindScoreBtn();
+  $('#bonusBtn').onclick = () => { if (H.room.scored === false) return toast('지금 이 문제는 점수 반영 OFF예요. 먼저 ON으로 바꿔 주세요.'); openBonus(); };
   $('#shuf').onclick = () => { for (let i = shoutOrder.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [shoutOrder[i], shoutOrder[j]] = [shoutOrder[j], shoutOrder[i]]; } draw(); };
   $('#nextBtn').onclick = () => act('next');
 }
@@ -590,9 +670,11 @@ function viewReveal(changed) {
   main.querySelectorAll('.cards .c button').forEach(b => b.onclick = () => act('hide_text', { answer_id: +b.dataset.id }));
   if (changed) {
     controls.innerHTML = `<span class="hint">Q${idx + 1} / ${H.room.total}</span><span class="sp"></span>
+      ${scoreBtnHtml(q)}
       ${rankOn ? `<button class="btn big" id="rkBtn">🏆 정답자 순위</button>` : ''}
-      ${isQuiz(q) ? `<button class="btn big" id="lbBtn">전체 순위</button>` : ''}
+      ${isQuiz(q) ? `<button class="btn big" id="lbBtn">${isTreasure() ? '보물 순위' : '전체 순위'}</button>` : ''}
       <button class="btn primary big" id="nextBtn">${last ? '최종 결과' : '다음 문제'}</button>`;
+    bindScoreBtn();
     if ($('#rkBtn')) $('#rkBtn').onclick = showRank;
     if ($('#lbBtn')) $('#lbBtn').onclick = () => act('leaderboard');
     $('#nextBtn').onclick = () => act('next');
@@ -618,10 +700,11 @@ function viewRank(changed) {
     <div class="sub2">맞힌 사람 ${n}명 / 참여 ${H.players.length}명${n > fast.length ? `  |  빠른 순서 ${fast.length}명까지` : ''}</div></div>${list}`;
   if (changed) {
     controls.innerHTML = `<span class="hint">Q${idx + 1} / ${H.room.total}</span><span class="sp"></span>
+      ${scoreBtnHtml(curQ())}
       <button class="btn big" id="ansBtn">정답 다시 보기</button>
-      <button class="btn big" id="lbBtn">전체 순위</button>
+      <button class="btn big" id="lbBtn">${isTreasure() ? '보물 순위' : '전체 순위'}</button>
       <button class="btn primary big" id="nextBtn">${last ? '최종 결과' : '다음 문제'}</button>`;
-    $('#ansBtn').onclick = showAnswer;
+    $('#ansBtn').onclick = showAnswer; bindScoreBtn();
     $('#lbBtn').onclick = () => act('leaderboard');
     $('#nextBtn').onclick = () => act('next');
   }
@@ -637,19 +720,20 @@ function teamRanking() {
 function viewLeaderboard(changed) {
   const idx = H.room.current_idx; const last = idx + 1 >= H.room.total;
   const team = H.room.settings.team_mode;
-  const top = H.players.slice(0, 5);
-  const sig = JSON.stringify(top.map(p => [p.id, p.score, p.nickname]));
+  const tre = isTreasure();
+  const top = rankedPlayers().slice(0, 5);
+  const sig = JSON.stringify(top.map(p => [p.id, p.score, p.stars, p.nickname]));
   if (changed) S.drumroll(1.2);
   if (changed || main.dataset.sig !== sig) {
     main.dataset.sig = sig;
     const delay = changed ? 1.2 : 0;
     const indiv = `<div class="lb">${top.map((p, i) => `<div class="r" data-pid="${p.id}" title="눌러서 이름 바꾸기" style="cursor:pointer;animation-delay:${delay + (4 - i) * 0.12}s"><span class="no">${i + 1}</span>
       ${avatarOf(p, 46)}<span>${esc(p.nickname)}</span>${team && p.team != null ? `<span class="tm" style="background:${TEAM_COLORS[p.team]}">${TEAM_NAMES[p.team]}</span>` : ''}
-      <span class="sc">${p.score.toLocaleString()}</span></div>`).join('')}</div>`;
+      <span class="sc">${tre ? '★ ' + starsOf(p).toLocaleString() : p.score.toLocaleString()}</span></div>`).join('')}</div>`;
     const teams = team ? `<div><div class="eyebrow" style="margin-bottom:10px">팀 순위 (평균)</div><div class="lb">${teamRanking().map((x, i) =>
       `<div class="r" style="animation-delay:${delay + i * 0.12}s"><span class="no">${i + 1}</span><span><span class="dot" style="background:${TEAM_COLORS[x.t]}"></span>${TEAM_NAMES[x.t]}</span>
        <span class="muted" style="font-size:15px">${x.n}명</span><span class="sc">${x.avg.toLocaleString()}</span></div>`).join('')}</div></div>` : '';
-    main.innerHTML = `<h1 class="head bigtitle">전체 순위</h1>
+    main.innerHTML = `<h1 class="head bigtitle">${tre ? '💰 보물 순위' : '전체 순위'}</h1>
       ${team ? `<div class="lbgrid"><div><div class="eyebrow" style="margin-bottom:10px">개인 TOP 5</div>${indiv}</div>${teams}</div>` : indiv}`;
     main.querySelectorAll('[data-pid]').forEach(el => el.onclick = () => openPlayer(el.dataset.pid));
   }
@@ -662,14 +746,15 @@ function viewLeaderboard(changed) {
 function viewEnd(changed) {
   if (!changed) return;
   const team = H.room.settings.team_mode;
-  const p = H.players;
+  const tre = isTreasure();
+  const p = rankedPlayers();
   const order = [1, 0, 2]; const heights = ['34vh', '25vh', '18vh']; const colors = ['#f5b400', '#c3c9d2', '#d08a4e'];
   const tr = team ? teamRanking() : [];
   const D = 1.6;
   main.innerHTML = `
     ${team && tr.length ? `<div class="winner-team head pop" style="animation-delay:${D + 1.6}s">우승 <span style="color:${TEAM_COLORS[tr[0].t]}">${TEAM_NAMES[tr[0].t]}</span> <span class="muted" style="font-size:22px">평균 ${tr[0].avg.toLocaleString()}점</span></div>` : ''}
     <div class="podium">${order.map(i => p[i] ? `<div class="s"><div class="name" style="animation-delay:${D + 0.5 + (2 - i) * 0.55}s"><div style="display:flex;justify-content:center;margin-bottom:6px">${avatarOf(p[i], i === 0 ? 96 : 76)}</div>${esc(p[i].nickname)}</div>
-      <div class="pts" style="animation-delay:${D + 0.5 + (2 - i) * 0.55}s">${p[i].score.toLocaleString()}점  |  정답 ${p[i].correct}개</div>
+      <div class="pts" style="animation-delay:${D + 0.5 + (2 - i) * 0.55}s">${tre ? '★ ' + starsOf(p[i]).toLocaleString() + '개' : p[i].score.toLocaleString() + '점'}  |  정답 ${p[i].correct}개</div>
       <div class="blk" style="height:${heights[i]};background:${colors[i]};animation-delay:${D + (2 - i) * 0.55}s">${i + 1}</div></div>` : '').join('')}</div>`;
   S.drumroll(D); setTimeout(() => { S.fanfare(); QL.confetti(150); }, (D + 1.6) * 1000);
   controls.innerHTML = `<button class="btn" id="csvBtn">결과 엑셀(CSV) 받기</button><span class="sp"></span>
@@ -679,8 +764,9 @@ function viewEnd(changed) {
 }
 function downloadCsv() {
   const team = H.room.settings.team_mode;
-  const rows = [['순위', '이름', ...(team ? ['팀'] : []), '점수', '맞힌 문제 수']];
-  H.players.forEach((p, i) => rows.push([i + 1, p.nickname, ...(team ? [p.team != null ? TEAM_NAMES[p.team] : ''] : []), p.score, p.correct]));
+  const tre = isTreasure();
+  const rows = [['순위', '이름', ...(team ? ['팀'] : []), ...(tre ? ['별'] : []), '점수', '맞힌 문제 수']];
+  rankedPlayers().forEach((p, i) => rows.push([i + 1, p.nickname, ...(team ? [p.team != null ? TEAM_NAMES[p.team] : ''] : []), ...(tre ? [starsOf(p)] : []), p.score, p.correct]));
   if (team) { rows.push([]); rows.push(['팀 순위', '팀', '평균 점수', '인원']); teamRanking().forEach((x, i) => rows.push([i + 1, TEAM_NAMES[x.t], x.avg, x.n])); }
   const csv = '﻿' + rows.map(r => r.map(v => { v = String(v == null ? '' : v); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\r\n');
   const a = document.createElement('a');
@@ -717,6 +803,7 @@ $('#pmKick').onclick = () => {
 
 /* ---------------- 끝내기 ---------------- */
 function goHome() {
+  document.getElementById('feed')?.remove();
   cleanupLive(); try { S.stopMusic(); } catch (_) {}
   localStorage.removeItem(HOST_KEY); host = null; H = null; viewKey = '';
   $('#quitBtn').classList.add('hidden'); $('#hPin').classList.add('hidden'); $('#hCount').classList.add('hidden');
@@ -733,7 +820,7 @@ $('#quitYes').onclick = quitRoom;
 
 /* ---------------- 화면 잠그기 ---------------- */
 async function lockScreen() {
-  locked = true; cleanupLive(); try { S.stopMusic(); } catch (_) {} clearTimeout(revTimer);
+  locked = true; cleanupLive(); document.getElementById('feed')?.remove(); try { S.stopMusic(); } catch (_) {} clearTimeout(revTimer);
   ['#quitDlg', '#pmDlg'].forEach(k => $(k).classList.add('hidden'));
   const t = adminPin; clearTok(); H = null; viewKey = '';
   try { await rpc('admin_logout', { p_token: t }); } catch (_) {}

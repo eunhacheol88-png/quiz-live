@@ -256,12 +256,15 @@ function drawQs() {
   box.innerHTML = cur.questions.map((q, i) => qCard(q, i)).join('');
   box.querySelectorAll('.qcard').forEach((el, i) => bindQ(el, i));
 }
+const scoreOf = q => ['normal', 'double', 'practice'].includes(q.score) ? q.score : (q.double ? 'double' : 'normal');
 function shoutCard(q, i) {
   const rows = QL.shoutRows(q.word);
   return `<div class="qcard shout" data-i="${i}">
     <div class="head-row"><span class="no">${i + 1}</span>
       <select data-f="type">${Object.entries(TYPE_LABEL).map(([k, v]) => `<option value="${k}" ${k === q.type ? 'selected' : ''}>${v}</option>`).join('')}</select>
-      <span style="color:var(--muted);font-size:14px">점수 없이 다 같이 외치는 말놀이</span>
+      <select data-f="score" title="외치기 점수">
+        <option value="normal" ${scoreOf(q) !== 'practice' ? 'selected' : ''}>🏅 점수 있음 (강사가 잘한 사람에게)</option>
+        <option value="practice" ${scoreOf(q) === 'practice' ? 'selected' : ''}>점수 없음</option></select>
       <span class="tools"><button data-t="up" title="위로">▲</button><button data-t="down" title="아래로">▼</button>
         <button data-t="copy">복제</button><button data-t="del" class="del">삭제</button></span></div>
     <div class="opts"><span>📣 외칠 단어</span><input class="ex" data-f="word" maxlength="8" value="${esc(q.word)}" placeholder="예: 파이보, 인공지능, 로봇친구"></div>
@@ -277,7 +280,10 @@ function qCard(q, i) {
     <div class="head-row"><span class="no">${i + 1}</span>
       <select data-f="type">${Object.entries(TYPE_LABEL).map(([k, v]) => `<option value="${k}" ${k === q.type ? 'selected' : ''}>${v}</option>`).join('')}</select>
       <select data-f="time" title="제한 시간">${TIMES.map(([v, l]) => `<option value="${v}" ${+q.time === v ? 'selected' : ''}>⏱ ${l}</option>`).join('')}</select>
-      ${scored ? `<label style="font-weight:700;color:#444"><input type="checkbox" data-f="double" ${q.double ? 'checked' : ''}> ⭐ 점수 2배</label>
+      ${scored ? `<select data-f="score" title="점수 방식">
+          <option value="normal" ${scoreOf(q) === 'normal' ? 'selected' : ''}>기본 점수</option>
+          <option value="double" ${scoreOf(q) === 'double' ? 'selected' : ''}>⭐ 점수 2배</option>
+          <option value="practice" ${scoreOf(q) === 'practice' ? 'selected' : ''}>🧪 연습 (점수 없음)</option></select>
         <label style="font-weight:700;color:#444" title="정답 공개 뒤 이번 문제를 맞힌 사람을 빠른 순서로 보여줘요"><input type="checkbox" data-f="rank" ${q.rank !== false ? 'checked' : ''}> 🏆 정답자 순위</label>` : ''}
       <span class="tools"><button data-t="up" title="위로">▲</button><button data-t="down" title="아래로">▼</button>
         <button data-t="copy" title="복제">복제</button><button data-t="del" class="del" title="삭제">삭제</button></span></div>
@@ -305,11 +311,12 @@ function bindQ(el, i) {
       el.querySelector('.sprev').innerHTML = QL.shoutRows(q.word).map(r => `<div>${r.map(x => x.hi ? `<span class="h">${esc(x.c)}</span>` : esc(x.c)).join('')}</div>`).join('') || '<span style="color:var(--muted)">단어를 넣으면 글자 수만큼 줄이 자동으로 생겨요</span>';
     };
     el.querySelector('[data-f=text]').oninput = e => { q.text = e.target.value; ch(); };
+    el.querySelector('[data-f=score]').onchange = e => { q.score = e.target.value; delete q.double; ch(); };
     bindTools(el, i, q, ch);
     return;
   }
   el.querySelector('[data-f=time]').onchange = e => { q.time = +e.target.value; ch(); };
-  const dbl = el.querySelector('[data-f=double]'); if (dbl) dbl.onchange = e => { q.double = e.target.checked; ch(); };
+  const sc = el.querySelector('[data-f=score]'); if (sc) sc.onchange = e => { q.score = e.target.value; delete q.double; ch(); };
   const rk = el.querySelector('[data-f=rank]'); if (rk) rk.onchange = e => { q.rank = e.target.checked; ch(); };
   el.querySelector('[data-f=text]').oninput = e => { q.text = e.target.value; ch(); };
   const ex = el.querySelector('[data-f=explanation]'); if (ex) ex.oninput = e => { q.explanation = e.target.value; ch(); };
@@ -369,8 +376,8 @@ function validate(list) {
 function cleanQ(q) {
   const o = { type: q.type, text: (q.text || '').trim(), image: q.image || '', time: +q.time || 0 };
   if (q.type === 'mc' || q.type === 'ox' || q.type === 'poll') o.choices = q.choices;
-  if (q.type === 'mc' || q.type === 'ox') { o.correct = q.correct; o.double = !!q.double; if (q.rank === false) o.rank = false; }
-  if (q.type === 'shout') { o.word = (q.word || '').replace(/\s+/g, ''); o.time = 0; }
+  if (q.type === 'mc' || q.type === 'ox') { o.correct = q.correct; o.score = scoreOf(q); o.double = o.score === 'double'; if (q.rank === false) o.rank = false; }
+  if (q.type === 'shout') { o.word = (q.word || '').replace(/\s+/g, ''); o.time = 0; o.score = scoreOf(q) === 'practice' ? 'practice' : 'normal'; }
   if (q.explanation && q.explanation.trim()) o.explanation = q.explanation.trim();
   return o;
 }
@@ -397,31 +404,32 @@ function rowToQ(cells) {
   const t = TYPE_ALIAS[(c[0] || '').toLowerCase()] || TYPE_ALIAS[c[0]];
   if (!t || !c[1]) return null;
   const q = blankQ(t);
-  if (t === 'shout') { q.word = c[1].replace(/\s+/g, ''); if (c[2]) q.text = c[2]; return q; }
+  if (t === 'shout') { q.word = c[1].replace(/\s+/g, ''); if (c[2]) q.text = c[2]; if (/^(연습|없음|0|x|끄기)$/i.test(c[9] || '')) q.score = 'practice'; return q; }
   q.text = c[1];
   if (t === 'mc' || t === 'poll') q.choices = c.slice(2, 6).filter(Boolean);
   if ((t === 'mc' || t === 'poll') && q.choices.length < 2) return null;
   if (t === 'mc') { const ans = (c[6] || '1').split(/[,\s]+/).map(x => +x - 1).filter(x => x >= 0 && x < q.choices.length); q.correct = ans.length ? ans : [0]; }
   if (t === 'ox') { q.correct = [/^x$/i.test(c[6] || 'O') ? 1 : 0]; }
   const tm = parseInt(c[7], 10); if (!isNaN(tm)) q.time = tm;
-  if (/^(2|2배|o|y|yes|예)$/i.test(c[9] || '')) q.double = true;
+  if (/^(2|2배|o|y|yes|예)$/i.test(c[9] || '')) q.score = 'double';
+  if (/^(연습|없음|0)$/i.test(c[9] || '')) q.score = 'practice';
   if (c[8]) q.explanation = c[8];
   if (/^https?:\/\//.test(c[10] || '')) q.image = c[10];
   if (/^(끄기|x|n|no|아니오|0|off)$/i.test(c[11] || '')) q.rank = false;
   return q;
 }
 // ---------- 엑셀 ----------
-const XL_HEAD = ['유형', '문제 (외치기는 단어)', '보기1 (외치기는 안내문구)', '보기2', '보기3', '보기4', '정답 (번호 또는 O/X)', '시간(초)', '해설', '점수2배 (2)', '이미지 주소', '정답자 순위 (끄기)'];
+const XL_HEAD = ['유형', '문제 (외치기는 단어)', '보기1 (외치기는 안내문구)', '보기2', '보기3', '보기4', '정답 (번호 또는 O/X)', '시간(초)', '해설', '점수 (2배는 2, 연습은 연습)', '이미지 주소', '정답자 순위 (끄기)'];
 const XL_TYPE = { mc: '객관식', ox: 'OX', poll: '투표', scale: '척도', wordcloud: '워드클라우드', open: '자유', shout: '외치기' };
 function qToRow(q) {
-  if (q.type === 'shout') return ['외치기', q.word || '', q.text || '', '', '', '', '', '', '', '', '', ''];
+  if (q.type === 'shout') return ['외치기', q.word || '', q.text || '', '', '', '', '', '', '', scoreOf(q) === 'practice' ? '연습' : '', '', ''];
   const ch = q.type === 'mc' || q.type === 'poll' ? (q.choices || []) : [];
   const ans = q.type === 'mc' ? (q.correct || []).map(i => i + 1).join(',') : q.type === 'ox' ? ((q.correct || [0])[0] === 1 ? 'X' : 'O') : '';
-  return [XL_TYPE[q.type] || q.type, q.text || '', ch[0] || '', ch[1] || '', ch[2] || '', ch[3] || '', ans, q.time || '', q.explanation || '', q.double ? 2 : '', q.image || '', q.rank === false ? '끄기' : ''];
+  return [XL_TYPE[q.type] || q.type, q.text || '', ch[0] || '', ch[1] || '', ch[2] || '', ch[3] || '', ans, q.time || '', q.explanation || '', scoreOf(q) === 'double' ? 2 : scoreOf(q) === 'practice' ? '연습' : '', q.image || '', q.rank === false ? '끄기' : ''];
 }
 const XL_GUIDE = [['쓰는 방법'], ['1. 퀴즈 시트에 한 줄에 한 문제씩 적어요. 첫 줄(제목 줄)은 그대로 두세요.'],
   ['2. 유형: 객관식, OX, 투표, 척도, 워드클라우드, 자유, 외치기'], ['3. 객관식 정답은 보기 번호로 적어요. 여러 개면 1,3 처럼 적어요. OX 정답은 O 또는 X.'],
-  ['4. 시간(초)을 비우면 객관식 20초, OX 10초로 들어가요. 0은 제한 없음이에요.'], ['5. 점수2배 칸에 2를 적으면 점수가 두 배인 문제가 돼요.'],
+  ['4. 시간(초)을 비우면 객관식 20초, OX 10초로 들어가요. 0은 제한 없음이에요.'], ['5. 점수 칸에 2를 적으면 점수가 두 배, 연습을 적으면 점수 없는 연습 문제가 돼요. 외치기에 연습을 적으면 점수 없이 외쳐요.'],
   ['5-1. 정답자 순위 칸에 끄기를 적으면 그 문제는 정답 공개 뒤 정답자 순위 화면을 건너뛰어요.'],
   ['6. 외치기는 문제 칸에 단어만 적으면 글자 수만큼 줄이 자동으로 생겨요. 보기1 칸에는 안내 문구를 적어요.'],
   ['7. 파일 이름이 퀴즈 이름이 돼요. 다 적었으면 문제 만들기 화면에 파일을 올리세요.']];

@@ -55,6 +55,15 @@
   .spinner { width: 40px; height: 40px; border: 4px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .conn { position: fixed; top: 0; left: 0; right: 0; background: var(--danger); color: #fff; text-align: center; font-size: 13px; padding: 4px; z-index: 50; }
+  .tbox { width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 8px; }
+  .bags { display: flex; gap: 14px; justify-content: center; }
+  .bag { width: 92px; height: 92px; font-size: 52px; border-radius: 22px; border: 2px solid var(--line); background: var(--surface); animation: pop .4s both; }
+  .bag:nth-child(2) { animation-delay: .1s; } .bag:nth-child(3) { animation-delay: .2s; }
+  .bag.open { transform: scale(1.15) rotate(-8deg); border-color: var(--accent); }
+  .tres { font-family: var(--font-head); font-weight: var(--head-weight); font-size: 26px; text-align: center; }
+  .tlist { width: 100%; display: grid; gap: 8px; max-height: 44vh; overflow: auto; }
+  .tlist button { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 700; font-size: 16px; }
+  .tlist button b { margin-left: auto; color: var(--accent); }
   .avbox { width: 100%; max-width: 440px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
   .avprev { animation: pop .3s both; }
   .avtabs { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
@@ -209,7 +218,7 @@ function topbar() {
   if (!myAv) { myAv = QLAvatar.norm(S.me.avatar || QLAvatar.random()); if (!S.me.avatar) saveAvatar(); }
   $('#topNick').innerHTML = `<span class="av" style="display:inline-block;vertical-align:middle;margin-right:8px">${QLAvatar.svg(myAv, 30)}</span>` + (t !== null && t !== undefined ? `<span class="dot" style="background:${TEAM_COLORS[t]};margin-right:6px"></span>` : '') + esc(S.me.nickname);
   const nb = document.getElementById('nickBadge'); if (nb && nb.textContent !== S.me.nickname) nb.textContent = S.me.nickname;
-  $('#topScore').textContent = S.me.score.toLocaleString() + '점';
+  $('#topScore').textContent = S.room.mode === 'treasure' ? '★ ' + (S.me.stars || 0).toLocaleString() : S.me.score.toLocaleString() + '점';
   const th = S.room.theme || {};
   const logo = $('#logo');
   if (th.logo) { logo.src = th.logo; logo.classList.remove('hidden'); } else logo.classList.add('hidden');
@@ -218,14 +227,16 @@ function render() {
   QL.applyTheme(S.room.theme);
   topbar();
   const st = S.room.status, idx = S.room.current_idx;
-  const key = st + ':' + idx + ':' + (S.answer ? 'a' : 'n');
-  if (key === viewKey && st !== 'leaderboard') return;
+  const tr = S.treasure; const tkey = tr ? (tr.can_open ? 'o' : tr.pending ? 'p' : tr.done ? 'd' : '-') : '';
+  const key = st + ':' + idx + ':' + (S.answer ? 'a' : 'n') + tkey;
+  const chestNow = S.room.mode === 'treasure' && tr && (tr.can_open || tr.pending);
+  if (key === viewKey && (st !== 'leaderboard' || chestNow)) return;
   viewKey = key;
   clearInterval(tickTimer);
   if (st === 'lobby') return viewWait();
   if (st === 'question') return S.q && S.q.type === 'shout' ? viewShout() : (S.answer ? viewAnswered() : viewQuestion());
   if (st === 'reveal') return S.q && S.q.type === 'shout' ? viewShout() : viewReveal();
-  if (st === 'leaderboard') return viewRank();
+  if (st === 'leaderboard') return chestNow ? viewReveal() : viewRank();
   if (st === 'ended') return viewEnd();
 }
 function teamBadge(t) {
@@ -333,7 +344,7 @@ function viewQuestion() {
   }
   const textless = ['wordcloud', 'open', 'scale'].includes(q.type);
   main.innerHTML = `
-    <div class="qhead"><span>Q${q.idx + 1} / ${q.total}${q.double ? '  |  점수 2배' : ''}</span>
+    <div class="qhead"><span>Q${q.idx + 1} / ${q.total}${q.scored === false ? '  |  🧪 연습' : q.double ? '  |  점수 2배' : ''}</span>
       ${timed ? `<span class="tnum" id="tnum"></span>` : ''}</div>
     ${timed ? `<div class="timer"><i id="tbar"></i></div>` : ''}
     ${showText || textless ? `<div class="qtext fadeup">${esc(q.text)}</div>${q.image && showText ? `<img class="qimg" src="${esc(q.image)}" alt="">` : ''}`
@@ -414,6 +425,46 @@ function viewReveal() {
     <div class="result-big head pop" style="color:${ok ? 'var(--good)' : 'var(--danger)'}">${ok ? '정답!' : '아쉬워요'}</div>
     ${ok ? `<div class="pts pop">+${(a.points || 0).toLocaleString()}점</div>` : `<div class="sub">정답</div>${corrHtml}<div class="sub">괜찮아요, 다음 문제가 있어요!</div>`}</div>`;
   if (ok && S.room.theme && S.room.theme.name === 'kids') QL.confetti(50);
+  if (S.q && S.q.scored === false && ok) { const ptsEl = main.querySelector('.pts'); if (ptsEl) ptsEl.textContent = '🧪 연습이라 점수는 없어요'; }
+  if (S.room.mode === 'treasure') treasureUI();
+}
+/* ---------- 보물 쟁탈전 ---------- */
+const KIND_TXT = { gain: d => `별 +${d}`, double: d => `별 두 배! +${d}`, steal: d => `슬쩍 성공! 별 +${d}`, swap: () => '별을 통째로 바꿨어요', none: () => '꽝! 다음에 다시', bonus: d => `보너스 별 +${d}` };
+let opening = false;
+function treasureUI() {
+  const tr = S.treasure; if (!tr) return;
+  const ptsEl = main.querySelector('.pts'); if (ptsEl) ptsEl.remove();
+  const box = document.createElement('div'); box.className = 'tbox'; main.querySelector('.center').appendChild(box);
+  if (tr.can_open) {
+    box.innerHTML = `<div class="sub">보물 주머니 하나를 골라요!</div><div class="bags">${[0, 1, 2].map(i => `<button class="bag" data-i="${i}">👝</button>`).join('')}</div>`;
+    box.querySelectorAll('.bag').forEach(b => b.onclick = async () => {
+      if (opening) return; opening = true; b.classList.add('open');
+      try { const r = await rpc('treasure_open', { p_player: me.player_id, p_secret: me.secret }); showOutcome(box, r); }
+      catch (e) { toast(errMsg(e)); } opening = false;
+    });
+  } else if (tr.pending) pickTarget(box, tr.pending, tr.targets || []);
+  else if (tr.done) box.innerHTML = `<div class="tres">${KIND_TXT[tr.done.kind] ? KIND_TXT[tr.done.kind](tr.done.delta) : ''}</div>`;
+}
+function showOutcome(box, r) {
+  if (r.pending) return pickTarget(box, r.kind, r.targets || []);
+  vibrate(r.kind === 'none' ? 120 : [40, 60, 40]);
+  box.innerHTML = `<div class="tres pop">${r.kind === 'none' ? '💨' : r.kind === 'double' ? '✨' : '💰'} ${KIND_TXT[r.kind] ? KIND_TXT[r.kind](r.delta) : ''}</div><div class="sub">지금 내 별 ★ ${(r.stars || 0).toLocaleString()}</div>`;
+  if (r.kind !== 'none') QL.confetti(40);
+  $('#topScore').textContent = '★ ' + (r.stars || 0).toLocaleString();
+}
+function pickTarget(box, kind, targets) {
+  box.innerHTML = `<div class="tres pop">${kind === 'steal' ? '🫳 슬쩍 찬스!' : '🔄 자리바꿈 찬스!'}</div>
+    <div class="sub">${kind === 'steal' ? '누구의 별 25%를 가져올까요?' : '누구와 별을 통째로 바꿀까요?'}</div>
+    <div class="tlist">${targets.map(t => `<button data-id="${esc(t.id)}">${QLAvatar.svg(t.avatar, 34)}<span>${esc(t.nickname)}</span><b>★ ${(t.stars || 0).toLocaleString()}</b></button>`).join('') || '<div class="sub">고를 사람이 없어요</div>'}</div>`;
+  box.querySelectorAll('[data-id]').forEach(b => b.onclick = async () => {
+    if (opening) return; opening = true;
+    try {
+      const r = await rpc('treasure_target', { p_player: me.player_id, p_secret: me.secret, p_target: b.dataset.id });
+      box.innerHTML = `<div class="tres pop">${r.kind === 'steal' ? `🫳 ${esc(r.target)}님에게서 별 ${r.delta}개!` : `🔄 ${esc(r.target)}님과 바꿨어요`}</div><div class="sub">지금 내 별 ★ ${(r.stars || 0).toLocaleString()}</div>`;
+      $('#topScore').textContent = '★ ' + (r.stars || 0).toLocaleString(); vibrate([40, 60, 40]);
+    } catch (e) { toast(errMsg(e)); }
+    opening = false;
+  });
 }
 function teamsHtml() {
   const teams = S.teams; if (!teams) return '';
@@ -422,7 +473,7 @@ function teamsHtml() {
 function viewRank() {
   main.innerHTML = `<div class="center fadeup">
     ${QLAvatar.svg(myAv, 110)}
-    <div class="msg head">내 점수 ${S.me.score.toLocaleString()}점</div>
+    <div class="msg head">${S.room.mode === 'treasure' ? '내 별 ★ ' + (S.me.stars || 0).toLocaleString() : '내 점수 ' + S.me.score.toLocaleString() + '점'}</div>
     <div class="sub">큰 화면을 함께 봐요. 다음 문제도 힘내요!</div></div>`;
 }
 function viewEnd() {
@@ -431,7 +482,7 @@ function viewEnd() {
   main.innerHTML = `<div class="center">
     ${QLAvatar.svg(myAv, 110)}
     <div class="msg head">${top ? ['🥇 1등', '🥈 2등', '🥉 3등'][r - 1] + '!' : '수고했어요!'}</div>
-    <div class="pts">${S.me.score.toLocaleString()}점</div>
+    <div class="pts">${S.room.mode === 'treasure' ? '★ ' + (S.me.stars || 0).toLocaleString() : S.me.score.toLocaleString() + '점'}</div>
     <div class="sub">맞힌 문제 ${S.me.correct_count}개</div>
     ${teamsHtml()}
     <div class="sub" style="margin-top:10px">함께해 주셔서 고마워요!</div>
