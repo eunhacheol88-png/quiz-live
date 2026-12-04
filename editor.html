@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="basic">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>문제 만들기</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+  body { background: #f4f2fb !important; color: #1d1d2b; min-height: 100vh; }
+  header.bar { position: sticky; top: 0; z-index: 20; display: flex; gap: 12px; align-items: center; padding: 12px 22px; background: #2d1b69; color: #fff; }
+  header.bar .sp { flex: 1; }
+  header.bar a { color: #fff; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 22px 18px 120px; }
+  h1 { font-size: 24px; }
+  .setlist { display: grid; gap: 10px; margin-top: 14px; }
+  .setrow { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 14px; padding: 14px 18px; box-shadow: 0 2px 8px rgba(0,0,0,.05); }
+  .setrow .t { font-weight: 800; font-size: 18px; }
+  .setrow .m { color: #777; font-size: 14px; }
+  .setrow .sp { flex: 1; }
+  .qcard { background: #fff; border-radius: 16px; padding: 18px 20px; margin-top: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.06); border-left: 8px solid #6d4bd8; }
+  .qcard .head-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .qcard .no { font-weight: 900; font-size: 20px; color: #6d4bd8; min-width: 36px; }
+  .qcard select, .qcard .sm { padding: 8px 10px; border-radius: 10px; border: 2px solid #ddd; font-size: 15px; background: #fff; }
+  .qcard textarea { width: 100%; margin-top: 10px; padding: 12px 14px; border-radius: 12px; border: 2px solid #ddd; font-size: 18px; min-height: 64px; resize: vertical; }
+  .qcard .tools { margin-left: auto; display: flex; gap: 6px; }
+  .qcard .tools button { background: #f0eefa; color: #4b3a99; border-radius: 8px; padding: 6px 10px; font-weight: 700; }
+  .qcard .tools button.del { background: #ffecec; color: #c0392b; }
+  .chs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .ch { display: flex; align-items: center; gap: 8px; border-radius: 12px; padding: 6px 8px 6px 12px; color: #fff; }
+  .ch input[type=text] { flex: 1; border: 0; border-radius: 8px; padding: 10px; font-size: 16px; min-width: 0; }
+  .ch .ok { background: rgba(255,255,255,.25); color: #fff; border-radius: 8px; padding: 8px 10px; font-weight: 800; white-space: nowrap; }
+  .ch .ok.on { background: #fff; color: #1f9a5f; }
+  .ch .x { background: transparent; color: #fff; font-size: 18px; padding: 4px; }
+  .imgrow { display: flex; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+  .imgrow img { max-height: 120px; border-radius: 10px; border: 1px solid #ddd; }
+  .imgdrop { border: 2px dashed #c9c2ee; border-radius: 12px; padding: 10px 14px; color: #6d4bd8; font-weight: 700; cursor: pointer; background: #faf9ff; }
+  .opts { display: flex; gap: 14px; align-items: center; margin-top: 10px; flex-wrap: wrap; color: #444; font-weight: 600; }
+  .opts input.ex { flex: 1; min-width: 220px; padding: 9px 12px; border-radius: 10px; border: 2px solid #ddd; font-size: 15px; }
+  .savebar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; box-shadow: 0 -4px 16px rgba(0,0,0,.08); padding: 12px 22px; display: flex; gap: 10px; align-items: center; z-index: 30; }
+  .savebar .sp { flex: 1; }
+  .dirty { color: #c0392b; font-weight: 700; }
+  .addrow { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+  .addrow button { background: #fff; border: 2px dashed #b9aef0; color: #4b3a99; padding: 12px 16px; border-radius: 12px; font-weight: 800; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+  .modal .card { max-width: 760px; width: 100%; max-height: 90vh; overflow: auto; }
+  pre.tpl { background: #f6f6fa; padding: 10px; border-radius: 10px; font-size: 13px; overflow: auto; white-space: pre; }
+  .btn { box-shadow: none; border: 2px solid #e2e0ef; }
+  .btn.primary { border-color: transparent; background: #6d4bd8; color: #fff; }
+</style>
+</head>
+<body>
+<header class="bar">
+  <b style="font-size:18px">✏️ 문제 만들기</b>
+  <span class="sp"></span>
+  <a class="btn small" href="host.html" target="_blank" style="color:#1d1d2b">▶ 강사 진행 화면 열기</a>
+</header>
+<div class="wrap" id="app"></div>
+<div class="savebar hidden" id="savebar">
+  <button class="btn" id="backBtn">← 목록</button>
+  <span id="dirty"></span><span class="sp"></span>
+  <button class="btn" id="pasteBtn">📋 엑셀에서 붙여넣기</button>
+  <button class="btn primary" id="saveBtn">💾 저장</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="shared.js"></script>
+<script>
+const { rpc, esc, $, toast, errMsg, SHAPES, TYPE_LABEL } = QL;
+const app = $('#app');
+const PIN_KEY = 'ql_admin_pin';
+let pin = localStorage.getItem(PIN_KEY) || '';
+let cur = null;   // {id, title, questions}
+let dirty = false;
+const COLORS = ['#e5484d', '#2f6fdf', '#e09b00', '#1f9a5f', '#8e4ec6', '#f76b15'];
+const TIMES = [[5, '5초'], [10, '10초'], [20, '20초'], [30, '30초'], [45, '45초'], [60, '60초'], [90, '90초'], [120, '2분'], [0, '제한 없음']];
+
+function setDirty(v) { dirty = v; $('#dirty').innerHTML = v ? '<span class="dirty">● 저장하지 않은 내용이 있어요</span>' : '<span style="color:#1f9a5f;font-weight:700">✔ 저장됨</span>'; }
+window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------- PIN ---------- */
+async function gate() {
+  $('#savebar').classList.add('hidden');
+  let st = { has_pin: true };
+  try { st = await rpc('admin_status'); } catch (e) { toast(errMsg(e)); }
+  if (pin) {
+    try { if (await rpc('admin_check', { p_pin: pin })) return showList(); } catch (e) {}
+    localStorage.removeItem(PIN_KEY); pin = '';
+  }
+  app.innerHTML = `<div class="card" style="max-width:440px;margin:8vh auto">
+    ${st.has_pin ? `<h1 class="head">강사 PIN 넣기</h1>
+      <input class="input" id="p1" type="password" inputmode="numeric" placeholder="PIN" style="margin-top:14px">
+      <label class="check" style="display:flex;gap:8px;margin-top:12px;font-weight:600"><input type="checkbox" id="rem" checked> 이 기기에서 기억하기</label>
+      <button class="btn primary big" id="go" style="width:100%;margin-top:14px">들어가기</button>`
+    : `<h1 class="head">강사 PIN 만들기</h1>
+      <p style="color:#666">처음 한 번만 만들어요. 문제 만들기와 강사 진행 화면에 들어갈 때 써요. 학생에게는 알려주지 마세요.</p>
+      <input class="input" id="p1" type="password" inputmode="numeric" placeholder="PIN (4자리 이상)">
+      <input class="input" id="p2" type="password" inputmode="numeric" placeholder="한 번 더" style="margin-top:8px">
+      <label class="check" style="display:flex;gap:8px;margin-top:12px;font-weight:600"><input type="checkbox" id="rem" checked> 이 기기에서 기억하기</label>
+      <button class="btn primary big" id="go" style="width:100%;margin-top:14px">만들기</button>`}
+  </div>`;
+  const go = async () => {
+    const a = $('#p1').value.trim();
+    try {
+      if (!st.has_pin) {
+        if (a !== $('#p2').value.trim()) return toast('두 PIN이 달라요.');
+        await rpc('admin_setup', { p_pin: a });
+      } else if (!(await rpc('admin_check', { p_pin: a }))) return toast('PIN이 맞지 않아요.');
+      pin = a; if ($('#rem').checked) localStorage.setItem(PIN_KEY, a);
+      showList();
+    } catch (e) { toast(errMsg(e)); }
+  };
+  $('#go').onclick = go;
+  app.querySelectorAll('input').forEach(i => i.onkeydown = e => { if (e.key === 'Enter') go(); });
+  $('#p1').focus();
+}
+
+/* ---------- 목록 ---------- */
+async function showList() {
+  if (dirty && !confirm('저장하지 않은 내용이 사라져요. 목록으로 갈까요?')) return;
+  setDirty(false); cur = null;
+  $('#savebar').classList.add('hidden');
+  let sets = [];
+  try { sets = await rpc('admin_list_sets', { p_pin: pin }); } catch (e) { toast(errMsg(e)); if (/bad_pin/.test(e.message)) { localStorage.removeItem(PIN_KEY); pin = ''; return gate(); } }
+  app.innerHTML = `<div style="display:flex;align-items:center;gap:10px"><h1 class="head">내 퀴즈 세트</h1><span style="flex:1"></span>
+    <button class="btn primary" id="newSet">+ 새 퀴즈 세트</button></div>
+    <div class="setlist">${sets.length ? sets.map(s => `<div class="setrow">
+      <div><div class="t">${esc(s.title)}</div><div class="m">${s.count}문항 | 고친 날 ${new Date(s.updated_at).toLocaleString('ko-KR')}</div></div>
+      <span class="sp"></span>
+      <button class="btn small" data-a="edit" data-id="${s.id}">편집</button>
+      <button class="btn small" data-a="dup" data-id="${s.id}">복제</button>
+      <button class="btn small" data-a="del" data-id="${s.id}" style="color:#c0392b">삭제</button></div>`).join('')
+      : '<p style="color:#777">아직 세트가 없어요. 새 퀴즈 세트를 만들어 보세요.</p>'}</div>
+    <div style="margin-top:30px;color:#888;font-size:14px">
+      <button class="btn small" id="chPin">강사 PIN 바꾸기</button>
+      <button class="btn small" id="logout">이 기기에서 PIN 잊기</button></div>`;
+  $('#newSet').onclick = () => openSet({ id: null, title: '새 퀴즈', questions: [blankQ('mc')] }, true);
+  app.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.id;
+    try {
+      if (b.dataset.a === 'edit') openSet(await rpc('admin_get_set', { p_pin: pin, p_id: id }));
+      if (b.dataset.a === 'dup') { await rpc('admin_duplicate_set', { p_pin: pin, p_id: id }); toast('복제했어요.'); showList(); }
+      if (b.dataset.a === 'del') { if (!confirm('이 세트를 삭제할까요? 되돌릴 수 없어요.')) return; await rpc('admin_delete_set', { p_pin: pin, p_id: id }); toast('삭제했어요.'); showList(); }
+    } catch (e) { toast(errMsg(e)); }
+  });
+  $('#logout').onclick = () => { localStorage.removeItem(PIN_KEY); pin = ''; gate(); };
+  $('#chPin').onclick = async () => {
+    const n = prompt('새 PIN (4자리 이상)'); if (!n) return;
+    try { await rpc('admin_change_pin', { p_pin: pin, p_new: n.trim() }); pin = n.trim(); if (localStorage.getItem(PIN_KEY)) localStorage.setItem(PIN_KEY, pin); toast('PIN을 바꿨어요.'); }
+    catch (e) { toast(errMsg(e)); }
+  };
+}
+
+/* ---------- 문제 ---------- */
+function blankQ(type) {
+  const q = { type, text: '', image: '', choices: [], correct: [], time: 20, double: false, explanation: '' };
+  if (type === 'mc') { q.choices = ['', '', '', '']; q.correct = [0]; }
+  if (type === 'ox') { q.choices = ['O', 'X']; q.correct = [0]; q.time = 10; }
+  if (type === 'poll') { q.choices = ['', '']; q.time = 0; }
+  if (type === 'scale' || type === 'wordcloud' || type === 'open') { q.time = 0; }
+  if (type === 'wordcloud') q.time = 0;
+  return q;
+}
+function changeType(q, t) {
+  const n = blankQ(t);
+  n.text = q.text; n.image = q.image; n.explanation = q.explanation;
+  if ((t === 'mc' || t === 'poll') && (q.type === 'mc' || q.type === 'poll')) { n.choices = q.choices.slice(); n.correct = t === 'mc' ? (q.correct.length ? q.correct : [0]) : []; }
+  return n;
+}
+function openSet(s, isNew) {
+  cur = { id: s.id, title: s.title, questions: (s.questions || []).map(q => Object.assign(blankQ(q.type || 'mc'), q)) };
+  $('#savebar').classList.remove('hidden');
+  setDirty(!!isNew);
+  draw();
+}
+function draw() {
+  app.innerHTML = `<input class="input" id="title" maxlength="100" value="${esc(cur.title)}" style="font-size:24px;font-weight:800" placeholder="퀴즈 세트 이름">
+    <div id="qs"></div>
+    <div class="addrow">${Object.entries(TYPE_LABEL).map(([k, v]) => `<button data-add="${k}">+ ${v}</button>`).join('')}</div>
+    <p style="color:#888;font-size:14px;margin-top:14px">객관식과 O/X는 점수가 있어요. 투표, 척도, 워드클라우드, 자유 응답은 점수 없이 생각을 모아요.</p>`;
+  $('#title').oninput = e => { cur.title = e.target.value; setDirty(true); };
+  app.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
+    cur.questions.push(blankQ(b.dataset.add)); setDirty(true); drawQs();
+    setTimeout(() => { const all = app.querySelectorAll('.qcard'); all[all.length - 1].scrollIntoView({ behavior: 'smooth', block: 'center' }); all[all.length - 1].querySelector('textarea').focus(); }, 50);
+  });
+  drawQs();
+}
+function drawQs() {
+  const box = $('#qs');
+  box.innerHTML = cur.questions.map((q, i) => qCard(q, i)).join('');
+  box.querySelectorAll('.qcard').forEach((el, i) => bindQ(el, i));
+}
+function qCard(q, i) {
+  const scored = q.type === 'mc' || q.type === 'ox';
+  const hasCh = q.type === 'mc' || q.type === 'ox' || q.type === 'poll';
+  return `<div class="qcard" data-i="${i}">
+    <div class="head-row"><span class="no">${i + 1}</span>
+      <select data-f="type">${Object.entries(TYPE_LABEL).map(([k, v]) => `<option value="${k}" ${k === q.type ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <select data-f="time" title="제한 시간">${TIMES.map(([v, l]) => `<option value="${v}" ${+q.time === v ? 'selected' : ''}>⏱ ${l}</option>`).join('')}</select>
+      ${scored ? `<label style="font-weight:700;color:#444"><input type="checkbox" data-f="double" ${q.double ? 'checked' : ''}> ⭐ 점수 2배</label>` : ''}
+      <span class="tools"><button data-t="up" title="위로">▲</button><button data-t="down" title="아래로">▼</button>
+        <button data-t="copy" title="복제">복제</button><button data-t="del" class="del" title="삭제">삭제</button></span></div>
+    <textarea data-f="text" maxlength="200" placeholder="${q.type === 'wordcloud' ? '예: 로봇 하면 떠오르는 단어는?' : q.type === 'open' ? '예: 오늘 배운 것 중 가장 기억에 남는 것은?' : q.type === 'scale' ? '예: 오늘 수업이 재미있었나요?' : '문제를 적어 주세요'}">${esc(q.text)}</textarea>
+    <div class="imgrow">
+      <label class="imgdrop">🖼 이미지 넣기 (파일 고르기, 끌어다 놓기, Ctrl+V)<input type="file" accept="image/*" data-f="img" hidden></label>
+      ${q.image ? `<img src="${esc(q.image)}"><button class="btn small" data-t="noimg">이미지 빼기</button>` : ''}
+    </div>
+    ${hasCh ? `<div class="chs">${q.choices.map((c, j) => `<div class="ch" style="background:${q.type === 'ox' ? (j === 0 ? COLORS[1] : COLORS[0]) : COLORS[j % 6]}">
+        <span>${q.type === 'ox' ? '' : SHAPES[j % 6]}</span>
+        <input type="text" data-c="${j}" maxlength="80" value="${esc(c)}" placeholder="보기 ${j + 1}" ${q.type === 'ox' ? 'readonly' : ''}>
+        ${scored ? `<button class="ok ${q.correct.includes(j) ? 'on' : ''}" data-ok="${j}">${q.correct.includes(j) ? '✔ 정답' : '정답?'}</button>` : ''}
+        ${q.type !== 'ox' && q.choices.length > 2 ? `<button class="x" data-rm="${j}" title="보기 빼기">✕</button>` : ''}</div>`).join('')}</div>
+      ${q.type !== 'ox' && q.choices.length < (q.type === 'poll' ? 6 : 4) ? `<button class="btn small" data-t="addch" style="margin-top:8px">+ 보기 추가</button>` : ''}` : ''}
+    ${q.type !== 'wordcloud' && q.type !== 'open' ? `<div class="opts"><span>💡 해설</span><input class="ex" data-f="explanation" maxlength="200" value="${esc(q.explanation)}" placeholder="결과를 보여줄 때 큰 화면에 함께 나와요 (선택)"></div>` : ''}
+  </div>`;
+}
+function bindQ(el, i) {
+  const q = cur.questions[i];
+  const ch = () => setDirty(true);
+  el.querySelector('[data-f=type]').onchange = e => { cur.questions[i] = changeType(q, e.target.value); ch(); drawQs(); };
+  el.querySelector('[data-f=time]').onchange = e => { q.time = +e.target.value; ch(); };
+  const dbl = el.querySelector('[data-f=double]'); if (dbl) dbl.onchange = e => { q.double = e.target.checked; ch(); };
+  el.querySelector('[data-f=text]').oninput = e => { q.text = e.target.value; ch(); };
+  const ex = el.querySelector('[data-f=explanation]'); if (ex) ex.oninput = e => { q.explanation = e.target.value; ch(); };
+  el.querySelectorAll('[data-c]').forEach(inp => inp.oninput = e => { q.choices[+inp.dataset.c] = e.target.value; ch(); });
+  el.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => {
+    const j = +b.dataset.ok;
+    if (q.type === 'ox') q.correct = [j];
+    else if (q.correct.includes(j)) { if (q.correct.length > 1) q.correct = q.correct.filter(x => x !== j); }
+    else q.correct = [...q.correct, j].sort();
+    ch(); drawQs();
+  });
+  el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
+    const j = +b.dataset.rm; q.choices.splice(j, 1);
+    q.correct = q.correct.filter(x => x !== j).map(x => x > j ? x - 1 : x); if (q.type === 'mc' && !q.correct.length) q.correct = [0];
+    ch(); drawQs();
+  });
+  const t = (name, fn) => { const b = el.querySelector(`[data-t=${name}]`); if (b) b.onclick = fn; };
+  t('addch', () => { q.choices.push(''); ch(); drawQs(); });
+  t('noimg', () => { q.image = ''; ch(); drawQs(); });
+  t('up', () => { if (i > 0) { [cur.questions[i - 1], cur.questions[i]] = [cur.questions[i], cur.questions[i - 1]]; ch(); drawQs(); } });
+  t('down', () => { if (i < cur.questions.length - 1) { [cur.questions[i + 1], cur.questions[i]] = [cur.questions[i], cur.questions[i + 1]]; ch(); drawQs(); } });
+  t('copy', () => { cur.questions.splice(i + 1, 0, JSON.parse(JSON.stringify(q))); ch(); drawQs(); });
+  t('del', () => { if (confirm((i + 1) + '번 문제를 지울까요?')) { cur.questions.splice(i, 1); ch(); drawQs(); } });
+  const up = async file => {
+    if (!file || !file.type.startsWith('image/')) return;
+    toast('이미지를 올리는 중…', 6000);
+    try { q.image = await QL.uploadImage(file); ch(); drawQs(); toast('이미지를 넣었어요.'); }
+    catch (e) { toast('이미지를 올리지 못했어요. 다른 파일로 해 보세요.'); }
+  };
+  el.querySelector('[data-f=img]').onchange = e => up(e.target.files[0]);
+  el.addEventListener('dragover', e => { e.preventDefault(); el.style.outline = '3px dashed #6d4bd8'; });
+  el.addEventListener('dragleave', () => { el.style.outline = ''; });
+  el.addEventListener('drop', e => { e.preventDefault(); el.style.outline = ''; up(e.dataTransfer.files[0]); });
+  el.addEventListener('paste', e => { const it = [...(e.clipboardData || {}).items || []].find(x => x.type.startsWith('image/')); if (it) { e.preventDefault(); up(it.getAsFile()); } });
+}
+function validate() {
+  const errs = [];
+  cur.questions.forEach((q, i) => {
+    if (!q.text.trim()) errs.push(`${i + 1}번: 문제 글이 비어 있어요`);
+    if (q.type === 'mc' || q.type === 'poll') {
+      q.choices = q.choices.map(c => c.trim());
+      if (q.choices.filter(Boolean).length < 2) errs.push(`${i + 1}번: 보기를 2개 이상 적어 주세요`);
+      else if (q.choices.some(c => !c)) errs.push(`${i + 1}번: 빈 보기가 있어요`);
+    }
+    if (q.type === 'mc' && !q.correct.length) errs.push(`${i + 1}번: 정답을 골라 주세요`);
+  });
+  return errs;
+}
+async function save() {
+  if (!cur) return;
+  const errs = validate();
+  if (errs.length) { alert('저장하기 전에 확인해 주세요\n\n' + errs.slice(0, 8).join('\n')); return; }
+  $('#saveBtn').disabled = true;
+  try {
+    const clean = cur.questions.map(q => {
+      const o = { type: q.type, text: q.text.trim(), image: q.image || '', time: +q.time || 0 };
+      if (q.type === 'mc' || q.type === 'ox' || q.type === 'poll') o.choices = q.choices;
+      if (q.type === 'mc' || q.type === 'ox') { o.correct = q.correct; o.double = !!q.double; }
+      if (q.explanation && q.explanation.trim()) o.explanation = q.explanation.trim();
+      return o;
+    });
+    cur.id = await rpc('admin_save_set', { p_pin: pin, p_id: cur.id, p_title: cur.title, p_questions: clean });
+    setDirty(false); toast('저장했어요.');
+  } catch (e) { toast(errMsg(e)); }
+  $('#saveBtn').disabled = false;
+}
+$('#saveBtn').onclick = save;
+$('#backBtn').onclick = showList;
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 's' && cur) { e.preventDefault(); save(); } });
+
+/* ---------- 엑셀 붙여넣기 ---------- */
+const TYPE_ALIAS = { '객관식': 'mc', '4지선다': 'mc', 'mc': 'mc', 'ox': 'ox', 'o/x': 'ox', '투표': 'poll', 'poll': 'poll', '척도': 'scale', 'scale': 'scale', '워드클라우드': 'wordcloud', '단어': 'wordcloud', 'wordcloud': 'wordcloud', '자유': 'open', '자유응답': 'open', '자유 응답': 'open', 'open': 'open' };
+$('#pasteBtn').onclick = () => {
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="card">
+    <h2 class="head">엑셀에서 붙여넣기</h2>
+    <p style="color:#555">엑셀이나 구글 시트에서 아래 순서로 칸을 만들고, 제목 줄 없이 문제 줄만 복사해서 붙여넣어 주세요.</p>
+    <pre class="tpl">유형	문제	보기1	보기2	보기3	보기4	정답	시간(초)	해설
+객관식	파이보를 만든 회사는?	서큘러스	삼성	LG	애플	1	20	파이보는 서큘러스가 만든 반려로봇이에요
+OX	파이보는 다리가 있다	 	 	 	 	O	10
+투표	오늘 가장 해 보고 싶은 것은?	춤추기	말하기	사진 찍기
+척도	오늘 수업이 재미있었나요?
+워드클라우드	로봇 하면 떠오르는 단어는?
+자유	파이보에게 하고 싶은 말은?</pre>
+    <p style="color:#777;font-size:14px">정답은 보기 번호(1~4)로 적어요. 여러 개면 1,3 처럼 적어요. O/X는 O 또는 X로 적어요. 시간을 비우면 기본값이 들어가요.</p>
+    <textarea class="input" id="pasteTxt" style="min-height:180px;font-size:14px" placeholder="여기에 붙여넣기"></textarea>
+    <div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end">
+      <button class="btn" id="pCancel">닫기</button><button class="btn primary" id="pOk">문제 추가하기</button></div></div>`;
+  document.body.appendChild(m);
+  $('#pCancel', m).onclick = () => m.remove();
+  $('#pOk', m).onclick = () => {
+    const lines = $('#pasteTxt', m).value.split(/\r?\n/).filter(l => l.trim());
+    let added = 0; const bad = [];
+    lines.forEach((line, n) => {
+      const c = line.split('\t').map(s => s.trim());
+      const t = TYPE_ALIAS[(c[0] || '').toLowerCase()] || TYPE_ALIAS[c[0]];
+      if (!t || !c[1]) { bad.push(n + 1); return; }
+      const q = blankQ(t); q.text = c[1];
+      if (t === 'mc' || t === 'poll') q.choices = c.slice(2, 6).filter(Boolean);
+      if ((t === 'mc' || t === 'poll') && q.choices.length < 2) { bad.push(n + 1); return; }
+      if (t === 'mc') { const ans = (c[6] || '1').split(/[,\s]+/).map(x => +x - 1).filter(x => x >= 0 && x < q.choices.length); q.correct = ans.length ? ans : [0]; }
+      if (t === 'ox') { q.correct = [/^x$/i.test(c[6] || 'O') ? 1 : 0]; }
+      const tm = parseInt(c[7], 10); if (!isNaN(tm)) q.time = tm;
+      if (c[8]) q.explanation = c[8];
+      cur.questions.push(q); added++;
+    });
+    m.remove(); setDirty(true); drawQs();
+    toast(added + '문제를 추가했어요' + (bad.length ? ` (${bad.join(', ')}번째 줄은 형식이 달라 건너뜀)` : ''), 4000);
+  };
+};
+
+gate();
+</script>
+</body>
+</html>

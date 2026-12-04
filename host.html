@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>퀴즈 진행 (강사)</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+  body { min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden; }
+  header.bar { display: flex; align-items: center; gap: 14px; padding: 12px 22px; min-height: 64px; }
+  header.bar .logo { height: 40px; max-width: 180px; object-fit: contain; background: #fff; border-radius: 8px; padding: 3px 6px; }
+  header.bar .title { font-size: 20px; font-weight: 800; }
+  header.bar .sp { flex: 1; }
+  header.bar .pill { background: rgba(0,0,0,.22); padding: 8px 14px; border-radius: 999px; font-weight: 700; }
+  main { flex: 1; display: flex; flex-direction: column; padding: 6px 28px 24px; }
+  .controls { display: flex; gap: 12px; justify-content: flex-end; align-items: center; padding: 14px 28px 22px; flex-wrap: wrap; }
+  .controls .sp { flex: 1; }
+  .muted { color: var(--muted); }
+
+  /* 설정 */
+  .setup { max-width: 980px; width: 100%; margin: 0 auto; display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px; align-items: start; }
+  .setup h2 { font-size: 22px; margin-bottom: 12px; }
+  .sets { display: grid; gap: 8px; max-height: 52vh; overflow: auto; }
+  .sets label { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border: 2px solid #e2e2ea; border-radius: 12px; cursor: pointer; }
+  .sets label:has(input:checked) { border-color: var(--bg2); background: #f3f0ff; }
+  .sets .cnt { margin-left: auto; color: #777; font-size: 14px; white-space: nowrap; }
+  .opt { display: flex; gap: 8px; flex-wrap: wrap; }
+  .opt button { padding: 10px 14px; border-radius: 10px; background: #f0f0f5; color: #333; font-weight: 700; }
+  .opt button.on { background: var(--bg2); color: #fff; }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .check { display: flex; gap: 8px; align-items: center; margin-top: 12px; font-weight: 600; color: #333; }
+
+  /* 대기실 */
+  .lobby { display: grid; grid-template-columns: auto 1fr; gap: 32px; align-items: start; }
+  .joinbox { background: var(--card); color: var(--card-fg); border-radius: var(--radius); padding: 22px 26px; text-align: center; min-width: 320px; }
+  .joinbox .url { font-size: 18px; font-weight: 700; color: #555; word-break: break-all; }
+  .joinbox .pin { font-size: 72px; font-weight: 900; letter-spacing: 6px; line-height: 1.1; margin: 6px 0; color: #1d1d2b; }
+  .joinbox #qr { margin: 10px auto 0; width: 240px; height: 240px; }
+  .joinbox #qr img, .joinbox #qr svg { width: 100%; height: 100%; }
+  .players { display: flex; flex-wrap: wrap; gap: 10px; align-content: flex-start; }
+  .players .p { background: rgba(255,255,255,.95); color: #1d1d2b; padding: 10px 16px; border-radius: 999px; font-weight: 800; font-size: 19px; animation: pop .35s both; cursor: pointer; }
+  .players .p:hover { text-decoration: line-through; }
+  .teamcols { display: grid; gap: 14px; }
+  .teamcol { background: rgba(0,0,0,.16); border-radius: var(--radius); padding: 12px; }
+  .teamcol h3 { font-size: 20px; margin-bottom: 8px; display: flex; justify-content: space-between; }
+  .count-big { font-size: 26px; font-weight: 800; margin-bottom: 14px; }
+
+  /* 문제 */
+  .qwrap { flex: 1; display: flex; flex-direction: column; gap: 16px; }
+  .qtop { display: flex; align-items: center; gap: 18px; }
+  .qtext { flex: 0 0 auto; background: var(--card); color: var(--card-fg); border-radius: var(--radius); padding: 22px 28px; font-size: clamp(24px, 3.2vw, 44px); font-weight: 800; line-height: 1.3; text-align: center; }
+  .qmid { flex: 1; display: grid; grid-template-columns: 170px 1fr 170px; gap: 18px; align-items: center; min-height: 170px; }
+  .qimg { max-width: 100%; max-height: 38vh; border-radius: 14px; display: block; margin: 0 auto; background: #fff; }
+  .ring { width: 150px; height: 150px; position: relative; }
+  .ring svg { transform: rotate(-90deg); }
+  .ring .n { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 52px; font-weight: 900; }
+  .ansbox { text-align: center; }
+  .ansbox .n { font-size: 64px; font-weight: 900; line-height: 1; }
+  main .choices .choice { font-size: clamp(20px, 2.2vw, 32px); min-height: 96px; }
+  .badge2x { background: var(--accent); color: #1d1d2b; padding: 6px 12px; border-radius: 999px; font-weight: 800; font-size: 16px; }
+
+  /* 결과 */
+  .bars { display: flex; gap: 22px; align-items: flex-end; justify-content: center; height: 46vh; flex: 0 0 auto; padding: 0 20px; }
+  .bars .b { width: 170px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+  .bars .b .col { width: 100%; border-radius: 12px 12px 0 0; transform-origin: bottom; animation: rise .6s ease-out both; min-height: 6px; }
+  .bars .b .v { font-size: 30px; font-weight: 900; margin-bottom: 6px; }
+  .bars .b .lab { margin-top: 10px; font-weight: 800; font-size: 22px; text-align: center; }
+  .expl { background: rgba(255,255,255,.95); color: #1d1d2b; border-radius: var(--radius); padding: 16px 22px; font-size: 22px; font-weight: 600; text-align: center; }
+  .cloud { flex: 1; display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; justify-content: center; align-content: center; padding: 20px; background: rgba(255,255,255,.95); border-radius: var(--radius); min-height: 40vh; }
+  .cloud span { font-weight: 900; line-height: 1.1; animation: pop .4s both; }
+  .cards { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; align-content: start; overflow: auto; max-height: 60vh; }
+  .cards .c { background: #fffbe6; color: #1d1d2b; border-radius: 12px; padding: 14px 16px; font-size: 19px; font-weight: 600; position: relative; animation: pop .35s both; }
+  .cards .c button { position: absolute; top: 6px; right: 8px; background: transparent; font-size: 18px; color: #999; }
+  .avg { font-size: 80px; font-weight: 900; text-align: center; }
+
+  /* 순위 */
+  .lb { max-width: 900px; width: 100%; margin: 0 auto; display: grid; gap: 10px; }
+  .lb .r { display: flex; align-items: center; gap: 16px; background: rgba(255,255,255,.95); color: #1d1d2b; padding: 14px 22px; border-radius: 14px; font-size: 26px; font-weight: 800; animation: pop .4s both; }
+  .lb .r .no { width: 46px; text-align: center; }
+  .lb .r .sc { margin-left: auto; }
+  .lb .r .tm { font-size: 15px; padding: 4px 10px; border-radius: 999px; color: #fff; }
+  .lbgrid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 24px; }
+
+  /* 시상대 */
+  .podium { display: flex; justify-content: center; align-items: flex-end; gap: 18px; flex: 1; padding-top: 20px; }
+  .podium .s { width: 220px; text-align: center; }
+  .podium .s .name { font-size: 30px; font-weight: 900; margin-bottom: 6px; animation: pop .6s both; }
+  .podium .s .pts { font-weight: 700; margin-bottom: 10px; }
+  .podium .s .blk { border-radius: 16px 16px 0 0; display: flex; align-items: flex-start; justify-content: center; padding-top: 14px; font-size: 54px; font-weight: 900; color: #fff; transform-origin: bottom; animation: rise .9s ease-out both; }
+  .winner-team { text-align: center; font-size: 34px; font-weight: 900; margin-bottom: 8px; }
+
+  .hint { font-size: 13px; color: var(--muted); }
+  .status-dot { width: 10px; height: 10px; border-radius: 50%; background: #2ccf8a; display: inline-block; margin-right: 6px; }
+  .status-dot.off { background: #e5484d; }
+  @media (max-width: 900px) { .setup, .lobby, .lbgrid { grid-template-columns: 1fr; } .qmid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header class="bar">
+  <img class="logo hidden" id="logo" alt="">
+  <div>
+    <div class="title" id="hTitle">실시간 퀴즈</div>
+    <div class="hint" id="hSub"></div>
+  </div>
+  <span class="sp"></span>
+  <span class="pill hidden" id="hPin"></span>
+  <span class="pill hidden" id="hCount"></span>
+  <button class="btn ghost small" id="fsBtn" title="전체 화면">⛶ 전체 화면</button>
+</header>
+<main id="main"></main>
+<div class="controls" id="controls"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="shared.js"></script>
+<script>
+const { rpc, sb, esc, $, toast, errMsg, TEAM_NAMES, TEAM_COLORS, SHAPES, SCALE_LABELS, TYPE_LABEL } = QL;
+const main = $('#main'), controls = $('#controls');
+const PIN_KEY = 'ql_admin_pin', HOST_KEY = 'ql_host';
+let adminPin = localStorage.getItem(PIN_KEY) || '';
+let host = null;    // {token, room_id, pin}
+let H = null;       // host_state
+let channel = null, pollTimer = null, tickTimer = null;
+let offset = 0;     // 서버시각 - 로컬시각
+let autoRevealDone = -1;
+let viewKey = '';
+
+$('#fsBtn').onclick = () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); else document.exitFullscreen(); };
+
+/* ---------------- PIN ---------------- */
+async function askPin() {
+  QL.applyTheme({ name: 'basic' });
+  controls.innerHTML = '';
+  let st = { has_pin: true };
+  try { st = await rpc('admin_status'); } catch (e) {}
+  main.innerHTML = `<div style="max-width:420px;margin:8vh auto;width:100%" class="card">
+    <h2 class="head" style="margin-bottom:6px">강사 PIN</h2>
+    ${st.has_pin ? `<p style="color:#666;margin-top:0">문제 만들기에서 정한 PIN을 넣어 주세요.</p>
+      <input class="input" id="pin" type="password" inputmode="numeric" placeholder="PIN">
+      <label class="check"><input type="checkbox" id="remember" checked> 이 컴퓨터에서 기억하기</label>
+      <button class="btn primary big" id="ok" style="width:100%;margin-top:14px">확인</button>`
+    : `<p style="color:#666">아직 강사 PIN이 없어요. 먼저 <a href="editor.html">문제 만들기</a>에서 PIN을 만들어 주세요.</p>`}
+  </div>`;
+  if (!st.has_pin) return;
+  const go = async () => {
+    const p = $('#pin').value.trim();
+    try {
+      const ok = await rpc('admin_check', { p_pin: p });
+      if (!ok) return toast('PIN이 맞지 않아요.');
+      adminPin = p;
+      if ($('#remember').checked) localStorage.setItem(PIN_KEY, p); else localStorage.removeItem(PIN_KEY);
+      showSetup();
+    } catch (e) { toast(errMsg(e)); }
+  };
+  $('#ok').onclick = go; $('#pin').onkeydown = e => { if (e.key === 'Enter') go(); };
+  $('#pin').focus();
+}
+
+/* ---------------- 방 설정 ---------------- */
+const setup = { set_id: null, team_mode: false, team_count: 2, team_pick: 'auto', theme: 'basic', org: '', accent: '', logo: '', auto_reveal: true };
+async function showSetup() {
+  cleanupLive();
+  $('#hPin').classList.add('hidden'); $('#hCount').classList.add('hidden');
+  try { Object.assign(setup, JSON.parse(localStorage.getItem('ql_setup') || '{}')); } catch (_) {}
+  QL.applyTheme({ name: setup.theme, accent: setup.accent });
+  setHeader();
+  let sets = [];
+  try { sets = await rpc('admin_list_sets', { p_pin: adminPin }); }
+  catch (e) { if (/bad_pin/.test(e.message)) { localStorage.removeItem(PIN_KEY); return askPin(); } toast(errMsg(e)); }
+  if (!sets.find(s => s.id === setup.set_id)) setup.set_id = sets[0] && sets[0].id;
+  main.innerHTML = `<div class="setup">
+    <div class="card">
+      <h2 class="head">1. 퀴즈 세트 고르기</h2>
+      <div class="sets" id="sets">${sets.length ? sets.map(s => `<label><input type="radio" name="set" value="${s.id}" ${s.id === setup.set_id ? 'checked' : ''}>
+        <b>${esc(s.title)}</b><span class="cnt">${s.count}문항</span></label>`).join('')
+        : '<p style="color:#666">아직 퀴즈 세트가 없어요.</p>'}</div>
+      <div style="margin-top:12px"><a class="btn small" href="editor.html" target="_blank">✏️ 문제 만들기 / 고치기</a>
+        <button class="btn small" id="reloadSets">↻ 목록 새로고침</button></div>
+    </div>
+    <div class="card">
+      <h2 class="head">2. 진행 방식</h2>
+      <label class="lbl">개인전 / 팀전</label>
+      <div class="opt" id="optTeam"><button data-v="0">개인전</button><button data-v="1">팀전</button></div>
+      <div id="teamOpts">
+        <label class="lbl">팀 수</label>
+        <div class="opt" id="optTeamN">${[2, 3, 4, 5, 6].map(n => `<button data-v="${n}">${n}팀</button>`).join('')}</div>
+        <label class="lbl">팀 나누기</label>
+        <div class="opt" id="optPick"><button data-v="auto">자동으로 고르게</button><button data-v="choose">학생이 직접 고르기</button></div>
+        <p class="hint" style="color:#777">팀 점수는 팀원 점수의 평균이라 인원이 달라도 공정해요.</p>
+      </div>
+      <label class="lbl">화면 테마</label>
+      <div class="opt" id="optTheme">${Object.entries(QL.THEMES).map(([k, v]) => `<button data-v="${k}" title="${v.desc}">${v.label}</button>`).join('')}</div>
+      <label class="lbl">과정명 / 기관명 (화면 위에 표시)</label>
+      <input class="input" id="org" maxlength="40" placeholder="예: 파이보 로봇과 함께하는 AI 교실" value="${esc(setup.org)}">
+      <div class="row" style="margin-top:10px">
+        <label class="btn small" style="cursor:pointer">🖼 로고 올리기<input type="file" id="logoFile" accept="image/*" hidden></label>
+        <button class="btn small ${setup.logo ? '' : 'hidden'}" id="logoDel">로고 빼기</button>
+        <img id="logoPrev" src="${esc(setup.logo)}" style="height:34px;${setup.logo ? '' : 'display:none'}">
+        <span class="sp" style="flex:1"></span>
+        <label style="color:#555;font-weight:700;font-size:14px">대표색 <input type="color" id="accent" value="${setup.accent || '#ffb400'}"></label>
+        <button class="btn small" id="accentReset">기본색</button>
+      </div>
+      <label class="check"><input type="checkbox" id="autoRev" ${setup.auto_reveal ? 'checked' : ''}> 모두 답하거나 시간이 끝나면 정답 자동 공개</label>
+      <button class="btn primary big" id="create" style="width:100%;margin-top:18px">방 만들기 ▶</button>
+      <div style="text-align:right;margin-top:8px"><button class="btn ghost small" id="logout" style="color:#888;box-shadow:none">PIN 잊기(로그아웃)</button></div>
+    </div></div>`;
+  controls.innerHTML = '';
+  const bindOpt = (id, key, cast) => {
+    const box = $(id);
+    const draw = () => box.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(cast(b.dataset.v)) === String(setup[key])));
+    box.querySelectorAll('button').forEach(b => b.onclick = () => { setup[key] = cast(b.dataset.v); draw(); afterChange(); });
+    draw();
+  };
+  const afterChange = () => {
+    $('#teamOpts').style.display = setup.team_mode ? '' : 'none';
+    QL.applyTheme({ name: setup.theme, accent: setup.accent }); setHeader();
+    localStorage.setItem('ql_setup', JSON.stringify(setup));
+  };
+  bindOpt('#optTeam', 'team_mode', v => v === '1' || v === true);
+  bindOpt('#optTeamN', 'team_count', v => +v);
+  bindOpt('#optPick', 'team_pick', v => v);
+  bindOpt('#optTheme', 'theme', v => v);
+  afterChange();
+  $('#sets').onchange = e => { setup.set_id = e.target.value; afterChange(); };
+  $('#reloadSets').onclick = showSetup;
+  $('#org').oninput = e => { setup.org = e.target.value; afterChange(); };
+  $('#accent').oninput = e => { setup.accent = e.target.value; afterChange(); };
+  $('#accentReset').onclick = () => { setup.accent = ''; $('#accent').value = '#ffb400'; afterChange(); };
+  $('#autoRev').onchange = e => { setup.auto_reveal = e.target.checked; afterChange(); };
+  $('#logoFile').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { toast('로고를 올리는 중…'); setup.logo = await QL.uploadImage(f, 400); $('#logoPrev').src = setup.logo; $('#logoPrev').style.display = ''; $('#logoDel').classList.remove('hidden'); afterChange(); }
+    catch (err) { toast('로고를 올리지 못했어요.'); }
+  };
+  $('#logoDel').onclick = () => { setup.logo = ''; $('#logoPrev').style.display = 'none'; $('#logoDel').classList.add('hidden'); afterChange(); };
+  $('#logout').onclick = () => { localStorage.removeItem(PIN_KEY); adminPin = ''; askPin(); };
+  $('#create').onclick = async () => {
+    if (!setup.set_id) return toast('퀴즈 세트를 골라 주세요.');
+    $('#create').disabled = true;
+    const settings = {
+      team_mode: setup.team_mode, team_count: setup.team_count, team_pick: setup.team_pick,
+      auto_reveal: setup.auto_reveal, max_players: 190,
+      theme: { name: setup.theme, org: setup.org, accent: setup.accent || null, logo: setup.logo || null }
+    };
+    try {
+      const r = await rpc('host_create_room', { p_pin: adminPin, p_set_id: setup.set_id, p_settings: settings });
+      host = { token: r.host_token, room_id: r.room_id, pin: r.room_pin };
+      localStorage.setItem(HOST_KEY, JSON.stringify(host));
+      startLive();
+    } catch (e) { toast(errMsg(e)); $('#create').disabled = false; }
+  };
+}
+function setHeader(theme) {
+  theme = theme || { org: setup.org, logo: setup.logo };
+  $('#hTitle').textContent = theme.org || '실시간 퀴즈';
+  $('#hSub').textContent = H ? H.room.set_title : '';
+  const lg = $('#logo');
+  if (theme.logo) { lg.src = theme.logo; lg.classList.remove('hidden'); } else lg.classList.add('hidden');
+}
+
+/* ---------------- 실시간 진행 ---------------- */
+function cleanupLive() { clearTimeout(pollTimer); clearInterval(tickTimer); if (channel) sb.removeChannel(channel); channel = null; }
+function startLive() {
+  cleanupLive();
+  channel = sb.channel('room-' + host.room_id, { config: { broadcast: { self: false } } }).subscribe();
+  load();
+}
+function ping() { if (channel) channel.send({ type: 'broadcast', event: 'state', payload: { t: Date.now() } }).catch(() => {}); }
+async function load() {
+  clearTimeout(pollTimer);
+  try {
+    const s = await rpc('host_state', { p_token: host.token });
+    offset = new Date(s.now).getTime() - Date.now();
+    H = s; render();
+  } catch (e) {
+    if (/not_found/.test(e.message || '')) { localStorage.removeItem(HOST_KEY); host = null; return showSetup(); }
+    toast(errMsg(e));
+  }
+  const st = H && H.room.status;
+  pollTimer = setTimeout(load, st === 'question' ? 1000 : st === 'lobby' ? 1500 : 3000);
+}
+let busy = false;
+async function act(action, arg) {
+  if (busy) return; busy = true;
+  try {
+    const s = await rpc('host_action', { p_token: host.token, p_action: action, p_arg: arg || {} });
+    offset = new Date(s.now).getTime() - Date.now();
+    H = s; ping(); render();
+    clearTimeout(pollTimer); pollTimer = setTimeout(load, 1000);
+  } catch (e) { toast(errMsg(e)); }
+  busy = false;
+}
+const curQ = () => H.questions[H.room.current_idx] || {};
+const isSurvey = q => ['poll', 'scale', 'wordcloud', 'open'].includes(q.type);
+
+function render() {
+  const th = H.room.settings.theme || {};
+  QL.applyTheme(th); setHeader(th);
+  $('#hPin').classList.remove('hidden'); $('#hPin').textContent = '방 번호 ' + H.room.pin;
+  $('#hCount').classList.remove('hidden'); $('#hCount').textContent = '👥 ' + H.players.length + '명';
+  const st = H.room.status;
+  const key = st + ':' + H.room.current_idx;
+  const changed = key !== viewKey; viewKey = key;
+  if (st === 'lobby') return viewLobby(changed);
+  if (st === 'question') return viewQuestion(changed);
+  if (st === 'reveal') return viewReveal(changed);
+  if (st === 'leaderboard') return viewLeaderboard(changed);
+  if (st === 'ended') return viewEnd(changed);
+}
+function joinUrl() { return QL.baseUrl() + '?pin=' + H.room.pin; }
+function viewLobby(changed) {
+  const team = H.room.settings.team_mode;
+  if (changed) {
+    const short = QL.baseUrl().replace(/^https?:\/\//, '');
+    main.innerHTML = `<div class="lobby">
+      <div class="joinbox">
+        <div class="url">${esc(short)}</div>
+        <div style="color:#777;font-weight:700;margin-top:6px">방 번호</div>
+        <div class="pin">${H.room.pin}</div>
+        <div id="qr"></div>
+        <div style="color:#777;margin-top:8px;font-weight:600">휴대폰 카메라로 QR을 찍으면 바로 들어와요</div>
+      </div>
+      <div>
+        <div class="count-big" id="cnt"></div>
+        <div id="plist"></div>
+        <div class="hint" style="margin-top:12px">이름을 누르면 내보낼 수 있어요.</div>
+      </div></div>`;
+    try { const qr = qrcode(0, 'M'); qr.addData(joinUrl()); qr.make(); $('#qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch (e) {}
+    controls.innerHTML = `<button class="btn ghost" id="endRoom">방 닫고 처음으로</button>
+      <button class="btn ghost" id="lockBtn"></button><span class="sp"></span>
+      <button class="btn primary big" id="startBtn">시작하기 ▶</button>`;
+    $('#endRoom').onclick = () => { if (confirmLike('방을 닫을까요?')) { act('ended').then(() => { localStorage.removeItem(HOST_KEY); host = null; H = null; viewKey = ''; showSetup(); }); } };
+    $('#lockBtn').onclick = () => act('lock', { locked: !H.room.locked });
+    $('#startBtn').onclick = () => { if (!H.players.length) return toast('아직 아무도 들어오지 않았어요.'); act('next'); };
+  }
+  $('#lockBtn').textContent = H.room.locked ? '🔒 입장 잠김 (풀기)' : '🔓 입장 잠그기';
+  $('#cnt').textContent = H.players.length ? `${H.players.length}명 들어왔어요` : '참가자를 기다리는 중…';
+  const chip = p => `<span class="p" data-id="${p.id}" title="눌러서 내보내기">${esc(p.nickname)}</span>`;
+  const sorted = [...H.players].reverse();
+  let html;
+  if (team) {
+    const n = H.room.settings.team_count;
+    html = `<div class="teamcols" style="grid-template-columns:repeat(${Math.min(n, 3)},1fr)">` +
+      Array.from({ length: n }, (_, t) => {
+        const ps = sorted.filter(p => p.team === t);
+        return `<div class="teamcol" style="border-top:6px solid ${TEAM_COLORS[t]}"><h3><span>${TEAM_NAMES[t]}</span><span>${ps.length}명</span></h3>
+          <div class="players">${ps.map(chip).join('')}</div></div>`;
+      }).join('') + `</div>`;
+  } else html = `<div class="players">${sorted.map(chip).join('')}</div>`;
+  const pl = $('#plist');
+  if (pl.dataset.sig !== sorted.map(p => p.id).join()) {
+    pl.innerHTML = html; pl.dataset.sig = sorted.map(p => p.id).join();
+    pl.querySelectorAll('.p').forEach(el => el.onclick = () => { if (confirmLike(el.textContent + ' 님을 내보낼까요?')) act('kick', { player_id: el.dataset.id }); });
+  }
+}
+function confirmLike(msg) { return window.confirm(msg); }
+
+function choiceTiles(q, reveal, counts) {
+  const isOx = q.type === 'ox';
+  const corr = q.correct || [];
+  return `<div class="choices">` + (q.choices || []).map((c, i) => {
+    const cls = isOx ? (i === 0 ? 1 : 0) : i % 6;
+    const dim = reveal && q.type !== 'poll' && !corr.includes(i);
+    return `<div class="choice c${cls} ${dim ? 'dim' : ''}">${isOx ? '' : `<span class="shape">${SHAPES[i % 6]}</span>`}
+      <span>${esc(c)}</span>${reveal && q.type !== 'poll' && corr.includes(i) ? '<span class="mark">✔</span>' : ''}
+      ${reveal && counts ? `<span class="mark" style="font-size:22px">${counts[i] || 0}명</span>` : ''}</div>`;
+  }).join('') + `</div>`;
+}
+function viewQuestion(changed) {
+  const q = curQ(); const idx = H.room.current_idx; const total = H.room.total;
+  if (changed) {
+    const timed = q.time > 0;
+    const survey = isSurvey(q);
+    main.innerHTML = `<div class="qwrap">
+      <div class="qtop"><span class="pill" style="background:rgba(0,0,0,.25);padding:8px 14px;border-radius:999px;font-weight:800">${idx + 1} / ${total}  |  ${TYPE_LABEL[q.type] || ''}</span>
+        ${q.double ? '<span class="badge2x">⭐ 점수 2배</span>' : ''}</div>
+      <div class="qtext">${esc(q.text)}</div>
+      <div class="qmid">
+        <div>${timed ? `<div class="ring"><svg width="150" height="150"><circle cx="75" cy="75" r="66" stroke="rgba(255,255,255,.25)" stroke-width="12" fill="none"/>
+            <circle id="arc" cx="75" cy="75" r="66" stroke="var(--accent)" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="414.7" stroke-dashoffset="0"/></svg>
+            <div class="n" id="tn"></div></div>` : ''}</div>
+        <div>${q.image ? `<img class="qimg" src="${esc(q.image)}" alt="">` : (survey && !['poll'].includes(q.type) ? `<div style="text-align:center;font-size:26px;font-weight:700" class="muted">${q.type === 'scale' ? '1 (전혀 아니다) ~ 5 (매우 그렇다)' : q.type === 'wordcloud' ? '휴대폰에 짧게 한 단어로 적어 주세요' : '휴대폰에 자유롭게 적어 주세요'}</div>` : '')}</div>
+        <div class="ansbox"><div class="n" id="ansN">0</div><div style="font-weight:700">명 응답</div></div>
+      </div>
+      ${(q.type === 'mc' || q.type === 'ox' || q.type === 'poll') ? choiceTiles(q, false) : ''}
+    </div>`;
+    controls.innerHTML = `<span class="hint">강사 화면  |  방 번호 ${H.room.pin}</span><span class="sp"></span>
+      <button class="btn primary big" id="revealBtn">${survey ? '결과 보기 ▶' : '정답 공개 ▶'}</button>`;
+    $('#revealBtn').onclick = () => act('reveal');
+    clearInterval(tickTimer);
+    if (timed) {
+      const tick = () => {
+        if (!H || H.room.status !== 'question') return clearInterval(tickTimer);
+        const started = new Date(H.room.q_started_at).getTime();
+        const left = q.time * 1000 - (Date.now() + offset - started);
+        const sec = Math.max(0, Math.ceil(left / 1000));
+        const tn = $('#tn'), arc = $('#arc'); if (!tn) return;
+        tn.textContent = sec;
+        arc.setAttribute('stroke-dashoffset', String(414.7 * (1 - Math.max(0, left) / (q.time * 1000))));
+        if (left <= -1200 && H.room.settings.auto_reveal && autoRevealDone !== idx) { autoRevealDone = idx; act('reveal'); }
+      };
+      tick(); tickTimer = setInterval(tick, 200);
+    }
+  }
+  $('#ansN').textContent = H.answered;
+  $('#hCount').textContent = '👥 ' + H.players.length + '명';
+  if (H.room.settings.auto_reveal && H.players.length && H.answered >= H.players.length && autoRevealDone !== idx) {
+    autoRevealDone = idx; setTimeout(() => { if (H.room.status === 'question' && H.room.current_idx === idx) act('reveal'); }, 900);
+  }
+}
+function wordCloud(texts) {
+  const freq = {};
+  texts.forEach(t => { const k = t.text.trim(); if (!k) return; freq[k] = (freq[k] || 0) + 1; });
+  const items = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 60);
+  if (!items.length) return '<div class="muted" style="color:#777;font-size:24px">아직 응답이 없어요</div>';
+  const max = items[0][1];
+  const palette = ['var(--c0)', 'var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', '#1d1d2b'];
+  // 큰 단어가 가운데 오도록 섞기
+  const arranged = []; items.forEach((it, i) => i % 2 ? arranged.push(it) : arranged.unshift(it));
+  return arranged.map(([w, n], i) => {
+    const size = 20 + Math.round((n / max) * 56);
+    return `<span style="font-size:${size}px;color:${palette[i % palette.length]};animation-delay:${i * 30}ms">${esc(w)}</span>`;
+  }).join('');
+}
+function viewReveal(changed) {
+  const q = curQ(); const idx = H.room.current_idx; const last = idx + 1 >= H.room.total;
+  const stats = H.stats || {};
+  const sig = JSON.stringify(stats);
+  if (!changed && main.dataset.sig === sig) return;
+  main.dataset.sig = sig;
+  let body = '';
+  if (q.type === 'mc' || q.type === 'ox' || q.type === 'poll') {
+    const counts = stats.counts || [];
+    const max = Math.max(1, ...counts);
+    const corr = q.correct || [];
+    body = `<div class="bars">` + (q.choices || []).map((c, i) => {
+      const cls = q.type === 'ox' ? (i === 0 ? 1 : 0) : i % 6;
+      const good = q.type === 'poll' || corr.includes(i);
+      return `<div class="b" style="opacity:${good ? 1 : .45}"><div class="v">${counts[i] || 0}${q.type !== 'poll' && corr.includes(i) ? ' ✔' : ''}</div>
+        <div class="col" style="height:${(counts[i] || 0) / max * 100}%;background:var(--c${cls})"></div>
+        <div class="lab">${q.type === 'ox' ? '' : SHAPES[i % 6] + ' '}${esc(c)}</div></div>`;
+    }).join('') + `</div>`;
+    if (q.explanation) body += `<div class="expl">💡 ${esc(q.explanation)}</div>`;
+  } else if (q.type === 'scale') {
+    const counts = stats.counts || [0, 0, 0, 0, 0]; const max = Math.max(1, ...counts);
+    body = `<div class="lbgrid" style="align-items:center"><div class="bars">` + counts.map((n, i) =>
+      `<div class="b"><div class="v">${n || 0}</div><div class="col" style="height:${(n || 0) / max * 100}%;background:var(--c${i % 6})"></div>
+       <div class="lab">${i + 1}<br><small style="font-weight:600">${SCALE_LABELS[i]}</small></div></div>`).join('') + `</div>
+      <div><div style="text-align:center;font-weight:800;font-size:22px">평균</div><div class="avg">${stats.avg != null ? stats.avg : '-'}</div></div></div>`;
+    if (q.explanation) body += `<div class="expl">💡 ${esc(q.explanation)}</div>`;
+  } else if (q.type === 'wordcloud') {
+    body = `<div class="cloud">${wordCloud(stats.texts || [])}</div>`;
+  } else {
+    const texts = stats.texts || [];
+    body = texts.length ? `<div class="cards">${texts.map(t => `<div class="c">${esc(t.text)}<button data-id="${t.id}" title="숨기기">✕</button></div>`).join('')}</div>`
+      : `<div class="cloud"><div style="color:#777;font-size:24px">아직 응답이 없어요</div></div>`;
+  }
+  main.innerHTML = `<div class="qwrap"><div class="qtext" style="font-size:clamp(20px,2.4vw,32px)">${esc(q.text)}</div>${body}</div>`;
+  main.querySelectorAll('.cards .c button').forEach(b => b.onclick = () => act('hide_text', { answer_id: +b.dataset.id }));
+  if (changed) {
+    const survey = isSurvey(q);
+    controls.innerHTML = `<span class="hint">${idx + 1} / ${H.room.total}</span><span class="sp"></span>
+      ${!survey ? `<button class="btn big" id="lbBtn">순위 보기</button>` : ''}
+      <button class="btn primary big" id="nextBtn">${last ? '최종 결과 🏆' : '다음 문제 ▶'}</button>`;
+    if ($('#lbBtn')) $('#lbBtn').onclick = () => act('leaderboard');
+    $('#nextBtn').onclick = () => act('next');
+  }
+}
+function teamRanking() {
+  const n = H.room.settings.team_count;
+  return Array.from({ length: n }, (_, t) => {
+    const ps = H.players.filter(p => p.team === t);
+    const avg = ps.length ? Math.round(ps.reduce((a, p) => a + p.score, 0) / ps.length) : 0;
+    return { t, avg, n: ps.length };
+  }).filter(x => x.n).sort((a, b) => b.avg - a.avg);
+}
+function viewLeaderboard(changed) {
+  const idx = H.room.current_idx; const last = idx + 1 >= H.room.total;
+  const team = H.room.settings.team_mode;
+  const top = H.players.slice(0, 5);
+  const sig = JSON.stringify(top.map(p => [p.id, p.score]));
+  if (changed || main.dataset.sig !== sig) {
+    main.dataset.sig = sig;
+    const indiv = `<div class="lb">${top.map((p, i) => `<div class="r" style="animation-delay:${i * 90}ms"><span class="no">${['🥇', '🥈', '🥉'][i] || i + 1}</span>
+      <span>${esc(p.nickname)}</span>${team && p.team != null ? `<span class="tm" style="background:${TEAM_COLORS[p.team]}">${TEAM_NAMES[p.team]}</span>` : ''}
+      <span class="sc">${p.score.toLocaleString()}</span></div>`).join('')}</div>`;
+    const teams = team ? `<div><h2 class="head" style="margin-bottom:10px">팀 순위 (평균)</h2><div class="lb">${teamRanking().map((x, i) =>
+      `<div class="r" style="border-left:12px solid ${TEAM_COLORS[x.t]};animation-delay:${i * 90}ms"><span class="no">${i + 1}</span><span>${TEAM_NAMES[x.t]}</span>
+       <span style="font-size:15px;color:#777">${x.n}명</span><span class="sc">${x.avg.toLocaleString()}</span></div>`).join('')}</div></div>` : '';
+    main.innerHTML = `<h1 class="head" style="text-align:center;font-size:40px;margin:6px 0 18px">🏆 지금 순위</h1>
+      ${team ? `<div class="lbgrid"><div><h2 class="head" style="margin-bottom:10px">개인 TOP 5</h2>${indiv}</div>${teams}</div>` : indiv}`;
+  }
+  if (changed) {
+    controls.innerHTML = `<span class="hint">${idx + 1} / ${H.room.total}</span><span class="sp"></span>
+      <button class="btn primary big" id="nextBtn">${last ? '최종 결과 🏆' : '다음 문제 ▶'}</button>`;
+    $('#nextBtn').onclick = () => act('next');
+  }
+}
+function viewEnd(changed) {
+  if (!changed) return;
+  const team = H.room.settings.team_mode;
+  const p = H.players;
+  const order = [1, 0, 2]; const heights = ['34vh', '26vh', '20vh']; const colors = ['#f5b400', '#a9b4c2', '#cd7f32'];
+  const tr = team ? teamRanking() : [];
+  main.innerHTML = `
+    ${team && tr.length ? `<div class="winner-team pop">🎉 우승 <span style="color:${TEAM_COLORS[tr[0].t]};background:#fff;padding:2px 14px;border-radius:12px">${TEAM_NAMES[tr[0].t]}</span> (평균 ${tr[0].avg.toLocaleString()}점)</div>` : ''}
+    <div class="podium">${order.map(i => p[i] ? `<div class="s"><div class="name" style="animation-delay:${0.9 + (2 - i) * 0.5}s">${esc(p[i].nickname)}</div>
+      <div class="pts">${p[i].score.toLocaleString()}점  |  정답 ${p[i].correct}개</div>
+      <div class="blk" style="height:${heights[i]};background:${colors[i]};animation-delay:${(2 - i) * 0.5}s">${i + 1}</div></div>` : '').join('')}</div>`;
+  setTimeout(() => QL.confetti(140), 1900);
+  controls.innerHTML = `<button class="btn" id="csvBtn">📥 결과 엑셀(CSV) 받기</button><span class="sp"></span>
+    <button class="btn primary big" id="newBtn">새 방 만들기</button>`;
+  $('#csvBtn').onclick = downloadCsv;
+  $('#newBtn').onclick = () => { localStorage.removeItem(HOST_KEY); host = null; H = null; viewKey = ''; showSetup(); };
+}
+function downloadCsv() {
+  const team = H.room.settings.team_mode;
+  const rows = [['순위', '이름', ...(team ? ['팀'] : []), '점수', '맞힌 문제 수']];
+  H.players.forEach((p, i) => rows.push([i + 1, p.nickname, ...(team ? [p.team != null ? TEAM_NAMES[p.team] : ''] : []), p.score, p.correct]));
+  if (team) { rows.push([]); rows.push(['팀 순위', '팀', '평균 점수', '인원']); teamRanking().forEach((x, i) => rows.push([i + 1, TEAM_NAMES[x.t], x.avg, x.n])); }
+  const csv = '﻿' + rows.map(r => r.map(v => { v = String(v == null ? '' : v); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `퀴즈결과_${(H.room.set_title || '').replace(/[\\/:*?"<>|]/g, '')}_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+}
+
+/* ---------------- 시작 ---------------- */
+(async function init() {
+  try { host = JSON.parse(localStorage.getItem(HOST_KEY) || 'null'); } catch (_) { host = null; }
+  if (host) {
+    try { const s = await rpc('host_state', { p_token: host.token }); if (s.room.status !== 'ended') return startLive(); } catch (_) {}
+    localStorage.removeItem(HOST_KEY); host = null;
+  }
+  if (!adminPin) return askPin();
+  try { if (!(await rpc('admin_check', { p_pin: adminPin }))) { localStorage.removeItem(PIN_KEY); return askPin(); } } catch (_) {}
+  showSetup();
+})();
+</script>
+</body>
+</html>
