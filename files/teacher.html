@@ -136,6 +136,7 @@ const FN = SUPABASE_URL + '/functions/v1/file-box';
 const sb = window.supabase.createClient(SUPABASE_URL, KEY, { auth: { persistSession: false } });
 const $ = (id) => document.getElementById(id);
 const STUDENT_URL = new URL('./', location.href).href;
+const SHORT_URL = '숏.한국/빵/파일';
 const TK = 'fb_admin_token';
 let token = '';
 let locked = true;
@@ -328,7 +329,7 @@ $('list').addEventListener('click', async (e) => {
 
 // ───── 학생 화면에 띄우기 (클릭하면 닫힘) ─────
 function showStudent(c) {
-  $('showUrl').textContent = STUDENT_URL.replace(/^https?:\/\//, '');
+  $('showUrl').textContent = SHORT_URL;
   $('showCode').textContent = c.code;
   const qr = qrcode(0, 'M');
   qr.addData(STUDENT_URL + '?c=' + c.code);
