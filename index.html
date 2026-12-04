@@ -55,6 +55,18 @@
   .spinner { width: 40px; height: 40px; border: 4px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .conn { position: fixed; top: 0; left: 0; right: 0; background: var(--danger); color: #fff; text-align: center; font-size: 13px; padding: 4px; z-index: 50; }
+  .avbox { width: 100%; max-width: 440px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .avprev { animation: pop .3s both; }
+  .avtabs { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .avtabs button { padding: 7px 12px; border-radius: 999px; background: var(--surface2); border: 1px solid var(--line); font-weight: 700; font-size: 14px; }
+  .avtabs button.on { background: var(--ink); color: var(--bg); border-color: transparent; }
+  .avgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; }
+  .avgrid button { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: var(--muted); font-weight: 600; }
+  .avgrid button.on { box-shadow: 0 0 0 3px var(--accent) inset; }
+  .sws { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .sws button { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--line); }
+  .sws button.on { box-shadow: 0 0 0 3px var(--accent); }
+  header.top .av svg { width: 30px; height: 30px; }
   .look { font-family: var(--font-head); font-weight: var(--head-weight); font-size: 20px; color: var(--muted); text-align: center; margin: 4px 0 14px; }
 </style>
 </head>
@@ -70,6 +82,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="shared.js"></script>
+<script src="avatar.js"></script>
 <script>
 const { rpc, sb, esc, $, toast, errMsg, TEAM_NAMES, TEAM_COLORS, SHAPES, SCALE_LABELS } = QL;
 const main = $('#main');
@@ -78,6 +91,7 @@ let me = null, S = null;
 let recvAt = 0, serverOffsetMs = 0;
 let channel = null, subscribed = false, pollTimer = null, tickTimer = null;
 let viewKey = '', submitting = false;
+let myAv = null, avTab = 'f', avTimer = null;
 
 function save() { localStorage.setItem(KEY, JSON.stringify(me)); }
 function params() { return new URLSearchParams(location.search); }
@@ -140,6 +154,8 @@ function showJoin(prefillPin, info) {
       const r = await rpc('join_room', { p_room_pin: pin, p_nickname: nick, p_team: tp ? chosenTeam : null });
       me = { player_id: r.player_id, secret: r.secret, room_id: r.room_id, pin, nickname: r.nickname };
       save();
+      myAv = QLAvatar.random();
+      try { await rpc('set_avatar', { p_player: me.player_id, p_secret: me.secret, p_avatar: myAv }); } catch (_) {}
       history.replaceState(null, '', location.pathname);
       start();
     } catch (e) { toast(errMsg(e)); $('#go').disabled = false; }
@@ -185,7 +201,8 @@ const view = () => ((S.room.theme || {}).phone_view) || 'full';
 function topbar() {
   $('#topbar').classList.remove('hidden');
   const t = S.me.team;
-  $('#topNick').innerHTML = (t !== null && t !== undefined ? `<span class="dot" style="background:${TEAM_COLORS[t]};margin-right:6px"></span>` : '') + esc(S.me.nickname);
+  if (!myAv) { myAv = QLAvatar.norm(S.me.avatar || QLAvatar.random()); if (!S.me.avatar) saveAvatar(); }
+  $('#topNick').innerHTML = `<span class="av" style="display:inline-block;vertical-align:middle;margin-right:8px">${QLAvatar.svg(myAv, 30)}</span>` + (t !== null && t !== undefined ? `<span class="dot" style="background:${TEAM_COLORS[t]};margin-right:6px"></span>` : '') + esc(S.me.nickname);
   $('#topScore').textContent = S.me.score.toLocaleString() + '점';
   const th = S.room.theme || {};
   const logo = $('#logo');
@@ -209,14 +226,43 @@ function teamBadge(t) {
   if (t === null || t === undefined) return '';
   return `<span class="team-badge"><span class="dot" style="background:${TEAM_COLORS[t]}"></span>${TEAM_NAMES[t]}</span>`;
 }
+const AV_TABS = [['f', '얼굴'], ['h', '머리'], ['e', '눈'], ['n', '코'], ['m', '입'], ['a', '꾸미기'], ['bg', '배경']];
+function saveAvatar() {
+  clearTimeout(avTimer);
+  avTimer = setTimeout(() => { if (me) rpc('set_avatar', { p_player: me.player_id, p_secret: me.secret, p_avatar: myAv }).catch(() => {}); }, 450);
+}
 function viewWait() {
-  main.innerHTML = `<div class="center fadeup">
-    <div class="big-emoji">🙌</div>
-    <div class="msg head">입장 완료!</div>
-    <div class="nick-badge">${esc(S.me.nickname)}</div>
-    ${teamBadge(S.me.team)}
-    <div class="sub">큰 화면을 보면서 시작을 기다려 주세요.</div>
-    <div class="spinner"></div></div>`;
+  main.innerHTML = `<div class="center fadeup" style="justify-content:flex-start;gap:12px">
+    <div class="msg head" style="font-size:26px">입장 완료!</div>
+    <div class="avbox">
+      <div class="avprev" id="avPrev"></div>
+      <div class="nick-badge">${esc(S.me.nickname)}</div>
+      ${teamBadge(S.me.team)}
+      <div class="sub">기다리는 동안 내 캐릭터를 꾸며 봐요</div>
+      <div class="avtabs" id="avTabs">${AV_TABS.map(([k, l]) => `<button data-k="${k}">${l}</button>`).join('')}<button data-k="rand">🎲 랜덤</button></div>
+      <div class="sws" id="avSw"></div>
+      <div class="avgrid" id="avGrid"></div>
+    </div>
+    <div class="sub" style="font-size:13px">선생님이 시작하면 문제가 나와요</div></div>`;
+  drawAv();
+  main.querySelectorAll('#avTabs button').forEach(b => b.onclick = () => {
+    if (b.dataset.k === 'rand') { myAv = QLAvatar.random(); saveAvatar(); return drawAv(true); }
+    avTab = b.dataset.k; drawAv();
+  });
+}
+function drawAv(bump) {
+  const P = QLAvatar.PARTS, C = QLAvatar.COLORS;
+  const prev = $('#avPrev'); if (!prev) return;
+  prev.innerHTML = QLAvatar.svg(myAv, 150);
+  if (bump) { prev.style.animation = 'none'; prev.offsetHeight; prev.style.animation = ''; }
+  topbar();
+  main.querySelectorAll('#avTabs button').forEach(b => b.classList.toggle('on', b.dataset.k === avTab));
+  const colorKey = avTab === 'f' ? 's' : avTab === 'h' ? 'hc' : avTab === 'bg' ? 'bg' : null;
+  $('#avSw').innerHTML = colorKey ? C[colorKey].map((c, i) => `<button data-i="${i}" class="${myAv[colorKey] === i ? 'on' : ''}" style="background:${c}"></button>`).join('') : '';
+  $('#avSw').querySelectorAll('button').forEach(b => b.onclick = () => { myAv[colorKey] = +b.dataset.i; saveAvatar(); drawAv(); });
+  const list = P[avTab];
+  $('#avGrid').innerHTML = list ? list.map((o, i) => `<button data-i="${i}" class="${myAv[avTab] === i ? 'on' : ''}">${QLAvatar.svg(Object.assign({}, myAv, { [avTab]: i }), 58)}${o.label}</button>`).join('') : '';
+  $('#avGrid').querySelectorAll('button').forEach(b => b.onclick = () => { myAv[avTab] = +b.dataset.i; saveAvatar(); drawAv(true); });
 }
 function viewShout() {
   main.innerHTML = `<div class="center fadeup">
@@ -289,8 +335,8 @@ function viewQuestion() {
     $('#sendTxt').onclick = () => { const t = $('#txt').value.trim(); if (!t) return toast('내용을 적어 주세요.'); send({ text: t }); };
   }
   if (timed) {
-    const total = q.time * 1000;
     const tick = () => {
+      const total = S.q.time * 1000;
       const r = remainMs();
       const sec = Math.max(0, Math.ceil(r / 1000));
       const n = $('#tnum'), bar = $('#tbar');
@@ -336,7 +382,7 @@ function viewReveal() {
     main.innerHTML = `<div class="center fadeup"><div class="big-emoji">⌛</div>
       <div class="msg head">이번 문제는 놓쳤어요</div>
       <div class="sub">정답</div>${corrHtml}
-      <div class="rankline">지금 ${S.me.rank}등 / ${S.me.total}명</div></div>`;
+      <div class="sub">다음 문제에서 다시 도전해요!</div></div>`;
     return;
   }
   const ok = a.correct;
@@ -344,8 +390,7 @@ function viewReveal() {
   main.innerHTML = `<div class="center">
     <div class="big-emoji pop">${ok ? '🎉' : '😢'}</div>
     <div class="result-big head pop" style="color:${ok ? 'var(--good)' : 'var(--danger)'}">${ok ? '정답!' : '아쉬워요'}</div>
-    ${ok ? `<div class="pts pop">+${(a.points || 0).toLocaleString()}점</div>` : `<div class="sub">정답</div>${corrHtml}`}
-    <div class="rankline">지금 ${S.me.rank}등 / ${S.me.total}명</div></div>`;
+    ${ok ? `<div class="pts pop">+${(a.points || 0).toLocaleString()}점</div>` : `<div class="sub">정답</div>${corrHtml}<div class="sub">괜찮아요, 다음 문제가 있어요!</div>`}</div>`;
   if (ok && S.room.theme && S.room.theme.name === 'kids') QL.confetti(50);
 }
 function teamsHtml() {
@@ -354,23 +399,22 @@ function teamsHtml() {
 }
 function viewRank() {
   main.innerHTML = `<div class="center fadeup">
-    <div class="big-emoji">🏆</div>
-    <div class="msg head">지금 ${S.me.rank}등</div>
-    <div class="sub">전체 ${S.me.total}명 중 ${S.me.score.toLocaleString()}점</div>
-    ${teamsHtml()}</div>`;
+    ${QLAvatar.svg(myAv, 110)}
+    <div class="msg head">내 점수 ${S.me.score.toLocaleString()}점</div>
+    <div class="sub">큰 화면을 함께 봐요. 다음 문제도 힘내요!</div></div>`;
 }
 function viewEnd() {
   const r = S.me.rank;
-  const medal = r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : '🎈';
+  const top = r <= 3;
   main.innerHTML = `<div class="center">
-    <div class="big-emoji pop">${medal}</div>
-    <div class="msg head">최종 ${r}등!</div>
+    ${QLAvatar.svg(myAv, 110)}
+    <div class="msg head">${top ? ['🥇 1등', '🥈 2등', '🥉 3등'][r - 1] + '!' : '수고했어요!'}</div>
     <div class="pts">${S.me.score.toLocaleString()}점</div>
-    <div class="sub">맞힌 문제 ${S.me.correct_count}개  |  전체 ${S.me.total}명</div>
+    <div class="sub">맞힌 문제 ${S.me.correct_count}개</div>
     ${teamsHtml()}
     <div class="sub" style="margin-top:10px">함께해 주셔서 고마워요!</div>
     <button class="btn ghost" id="leave">다른 방에 들어가기</button></div>`;
-  if (r <= 3) { QL.confetti(90); vibrate([60, 80, 60, 80, 120]); }
+  if (top) { QL.confetti(90); vibrate([60, 80, 60, 80, 120]); }
   $('#leave').onclick = () => { localStorage.removeItem(KEY); me = null; cleanup(); showJoin(''); };
 }
 

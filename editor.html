@@ -69,6 +69,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="shared.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>
 const { rpc, esc, $, toast, errMsg, SHAPES, TYPE_LABEL } = QL;
 const app = $('#app');
@@ -133,11 +134,13 @@ async function showList() {
       <span class="sp"></span>
       <button class="btn small" data-a="edit" data-id="${s.id}">편집</button>
       <button class="btn small" data-a="dup" data-id="${s.id}">복제</button>
-      <button class="btn small" data-a="exp" data-id="${s.id}">내보내기</button>
+      <button class="btn small" data-a="xls" data-id="${s.id}">엑셀로 내보내기</button>
+      <button class="btn small" data-a="exp" data-id="${s.id}" title="퀴즈 파일(.json)로 백업">파일 백업</button>
       <button class="btn small" data-a="del" data-id="${s.id}" style="color:#c0392b">삭제</button></div>`).join('')
       : '<p style="color:#777">아직 세트가 없어요. 새 퀴즈 세트를 만들어 보세요.</p>'}</div>
-    <div class="dropzone" id="drop">📂 <b>퀴즈 파일을 여기에 끌어다 놓거나</b> <label class="btn small" style="cursor:pointer">파일 고르기<input type="file" id="fileIn" accept=".json,.csv,.tsv,.txt" multiple hidden></label><br>
-      <span style="font-size:13px">.json (퀴즈 파일) 또는 .csv (엑셀에서 'CSV로 저장') 파일을 올리면 퀴즈 세트가 자동으로 만들어져요.</span></div>
+    <div class="dropzone" id="drop">📂 <b>퀴즈 파일을 여기에 끌어다 놓거나</b> <label class="btn small" style="cursor:pointer">파일 고르기<input type="file" id="fileIn" accept=".xlsx,.xls,.json,.csv,.tsv,.txt" multiple hidden></label>
+      <button class="btn small" id="xlTpl">📄 엑셀 양식 받기</button><br>
+      <span style="font-size:13px">엑셀(.xlsx), 퀴즈 파일(.json), CSV 파일을 올리면 퀴즈 세트가 자동으로 만들어져요. 파일 이름이 퀴즈 이름이 돼요.</span></div>
     <div style="margin-top:30px;color:#888;font-size:14px">
       <button class="btn small" id="chPin">강사 PIN 바꾸기</button>
       <button class="btn small" id="logout">이 기기에서 PIN 잊기</button></div>`;
@@ -147,6 +150,7 @@ async function showList() {
     try {
       if (b.dataset.a === 'edit') openSet(await rpc('admin_get_set', { p_pin: pin, p_id: id }));
       if (b.dataset.a === 'exp') { await exportSet(id); return; }
+      if (b.dataset.a === 'xls') { const st = await rpc('admin_get_set', { p_pin: pin, p_id: id }); xlDownload(st.title, st.questions.map(qToRow)); return; }
       if (b.dataset.a === 'dup') { await rpc('admin_duplicate_set', { p_pin: pin, p_id: id }); toast('복제했어요.'); showList(); }
       if (b.dataset.a === 'del') { if (!confirm('이 세트를 삭제할까요? 되돌릴 수 없어요.')) return; await rpc('admin_delete_set', { p_pin: pin, p_id: id }); toast('삭제했어요.'); showList(); }
     } catch (e) { toast(errMsg(e)); }
@@ -157,6 +161,7 @@ async function showList() {
   dz.addEventListener('dragleave', () => dz.classList.remove('over'));
   dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); importFiles([...e.dataTransfer.files]); });
   $('#fileIn').onchange = e => importFiles([...e.target.files]);
+  $('#xlTpl').onclick = xlTemplate;
   $('#chPin').onclick = async () => {
     const n = prompt('새 PIN (4자리 이상)'); if (!n) return;
     try { await rpc('admin_change_pin', { p_pin: pin, p_new: n.trim() }); pin = n.trim(); if (localStorage.getItem(PIN_KEY)) localStorage.setItem(PIN_KEY, pin); toast('PIN을 바꿨어요.'); }
@@ -351,7 +356,42 @@ function rowToQ(cells) {
   const tm = parseInt(c[7], 10); if (!isNaN(tm)) q.time = tm;
   if (/^(2|2배|o|y|yes|예)$/i.test(c[9] || '')) q.double = true;
   if (c[8]) q.explanation = c[8];
+  if (/^https?:\/\//.test(c[10] || '')) q.image = c[10];
   return q;
+}
+// ---------- 엑셀 ----------
+const XL_HEAD = ['유형', '문제 (외치기는 단어)', '보기1 (외치기는 안내문구)', '보기2', '보기3', '보기4', '정답 (번호 또는 O/X)', '시간(초)', '해설', '점수2배 (2)', '이미지 주소'];
+const XL_TYPE = { mc: '객관식', ox: 'OX', poll: '투표', scale: '척도', wordcloud: '워드클라우드', open: '자유', shout: '외치기' };
+function qToRow(q) {
+  if (q.type === 'shout') return ['외치기', q.word || '', q.text || '', '', '', '', '', '', '', '', ''];
+  const ch = q.type === 'mc' || q.type === 'poll' ? (q.choices || []) : [];
+  const ans = q.type === 'mc' ? (q.correct || []).map(i => i + 1).join(',') : q.type === 'ox' ? ((q.correct || [0])[0] === 1 ? 'X' : 'O') : '';
+  return [XL_TYPE[q.type] || q.type, q.text || '', ch[0] || '', ch[1] || '', ch[2] || '', ch[3] || '', ans, q.time || '', q.explanation || '', q.double ? 2 : '', q.image || ''];
+}
+const XL_GUIDE = [['쓰는 방법'], ['1. 퀴즈 시트에 한 줄에 한 문제씩 적어요. 첫 줄(제목 줄)은 그대로 두세요.'],
+  ['2. 유형: 객관식, OX, 투표, 척도, 워드클라우드, 자유, 외치기'], ['3. 객관식 정답은 보기 번호로 적어요. 여러 개면 1,3 처럼 적어요. OX 정답은 O 또는 X.'],
+  ['4. 시간(초)을 비우면 객관식 20초, OX 10초로 들어가요. 0은 제한 없음이에요.'], ['5. 점수2배 칸에 2를 적으면 점수가 두 배인 문제가 돼요.'],
+  ['6. 외치기는 문제 칸에 단어만 적으면 글자 수만큼 줄이 자동으로 생겨요. 보기1 칸에는 안내 문구를 적어요.'],
+  ['7. 파일 이름이 퀴즈 이름이 돼요. 다 적었으면 문제 만들기 화면에 파일을 올리세요.']];
+function xlDownload(title, rows) {
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([XL_HEAD, ...rows]);
+  ws['!cols'] = [8, 44, 18, 18, 18, 18, 12, 8, 36, 10, 30].map(w => ({ wch: w }));
+  XLSX.utils.book_append_sheet(wb, ws, '퀴즈');
+  const g = XLSX.utils.aoa_to_sheet(XL_GUIDE); g['!cols'] = [{ wch: 90 }];
+  XLSX.utils.book_append_sheet(wb, g, '쓰는 방법');
+  XLSX.writeFile(wb, title.replace(/[\\/:*?"<>|]/g, '') + '.xlsx');
+}
+function xlTemplate() {
+  xlDownload('퀴즈_양식', [
+    ['객관식', '파이보를 만든 회사는?', '서큘러스', '네이버', '카카오', 'LG전자', 1, 20, '파이보는 서큘러스가 만든 반려로봇이에요', '', ''],
+    ['OX', '파이보는 두 다리로 걸을 수 있다', '', '', '', '', 'O', 10, '', '', ''],
+    ['투표', '오늘 가장 해 보고 싶은 것은?', '춤추기', '말하기', '사진 찍기', '', '', '', '', '', ''],
+    ['척도', '오늘 수업이 재미있었나요?', '', '', '', '', '', '', '', '', ''],
+    ['워드클라우드', '로봇 하면 떠오르는 단어는?', '', '', '', '', '', '', '', '', ''],
+    ['자유', '파이보에게 하고 싶은 말은?', '', '', '', '', '', '', '', '', ''],
+    ['외치기', '파이보', '빨간 글자는 높게! 빠르게 외쳐요', '', '', '', '', '', '', '', ''],
+    ['OX', '오늘 수업 재밌었다!', '', '', '', '', 'O', 10, '재밌었다면 정답!', 2, '']]);
 }
 // CSV 한 줄씩 (따옴표 지원)
 function parseCsv(text) {
@@ -368,6 +408,10 @@ function parseCsv(text) {
   return rows.filter(r => r.some(x => String(x).trim()));
 }
 // 파일 하나를 퀴즈 세트로 바꾸기
+function rowsToSet(title, rows) {
+  const raw = rows.filter(r => r.some(x => String(x).trim()) && !/^유형$|^type$/i.test(String(r[0]).trim())).map(rowToQ);
+  return { title, questions: raw.filter(Boolean), bad: raw.map((q, i) => q ? null : i + 1).filter(Boolean) };
+}
 function fileToSet(name, text) {
   const base = name.replace(/\.[^.]+$/, '');
   text = text.replace(/^\ufeff/, '');
@@ -397,8 +441,12 @@ async function importFiles(files) {
   let ok = 0;
   for (const f of files) {
     try {
-      const text = await f.text();
-      const r = fileToSet(f.name, text);
+      let r;
+      if (/\.xlsx?$/i.test(f.name)) {
+        const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames.includes('퀴즈') ? '퀴즈' : wb.SheetNames[0]];
+        r = rowsToSet(f.name.replace(/\.[^.]+$/, ''), XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false }));
+      } else r = fileToSet(f.name, await f.text());
       if (!r.questions.length) { toast(`${f.name}: 문제를 찾지 못했어요.`, 4000); continue; }
       const errs = validate(r.questions);
       if (errs.length) { alert(`${f.name} 확인이 필요해요\n\n` + errs.slice(0, 8).join('\n')); continue; }

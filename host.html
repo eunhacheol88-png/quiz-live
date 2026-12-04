@@ -15,7 +15,8 @@
   .pill { background: var(--surface2); border: 1px solid var(--line); padding: 7px 14px; border-radius: 999px; font-weight: 700; font-size: 15px; }
   .pill.accent { background: var(--accent); color: var(--on-accent); border-color: transparent; }
   .iconbtn { background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; font-weight: 700; font-size: 14px; color: var(--ink); }
-  main { flex: 1; display: flex; flex-direction: column; padding: 22px 32px 12px; min-height: 0; }
+  main { flex: 1 0 auto; display: flex; flex-direction: column; padding: 22px 32px 12px; }
+  .controls:empty { display: none; }
   .controls { display: flex; gap: 12px; justify-content: flex-end; align-items: center; padding: 12px 32px 22px; flex-wrap: wrap; }
   .controls .sp { flex: 1; }
   .eyebrow { font-size: 14px; font-weight: 700; letter-spacing: .08em; color: var(--muted); text-transform: uppercase; }
@@ -63,7 +64,7 @@
   main .choices .choice { font-size: clamp(20px, 2.1vw, 30px); min-height: 92px; }
   .badge2x { background: var(--accent); color: var(--on-accent); padding: 5px 12px; border-radius: 999px; font-weight: 800; font-size: 14px; }
 
-  .bars { display: flex; gap: 26px; align-items: flex-end; justify-content: center; height: 44vh; flex: 0 0 auto; }
+  .bars { display: flex; gap: 26px; align-items: flex-end; justify-content: center; height: 36vh; flex: 0 0 auto; }
   .bars .b { width: 160px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; transition: opacity .4s; }
   .bars .b .col { width: 100%; border-radius: 10px 10px 4px 4px; transform-origin: bottom; animation: rise .7s cubic-bezier(.2,.8,.2,1) both; min-height: 6px; }
   .bars .b .v { font-family: var(--font-head); font-weight: var(--head-weight); font-size: 34px; margin-bottom: 8px; }
@@ -102,6 +103,19 @@
   .podium .s .blk { border-radius: 14px 14px 0 0; display: flex; align-items: flex-start; justify-content: center; padding-top: 16px; font-family: var(--font-head); font-size: 60px; color: #1d1d1f; transform-origin: bottom; animation: rise .9s cubic-bezier(.2,.8,.2,1) both; }
   .winner-team { text-align: center; font-size: 34px; margin-bottom: 6px; }
 
+  header.bar .title { cursor: text; border-radius: 6px; padding: 1px 4px; margin-left: -4px; }
+  header.bar .title:hover { background: var(--surface2); }
+  header.bar .title:focus { outline: 2px solid var(--accent); background: var(--surface); }
+  .players .p { display: inline-flex; align-items: center; gap: 8px; padding: 5px 16px 5px 5px; }
+  .fast { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .fast .f { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 5px 16px 5px 5px; font-weight: 700; font-size: 18px; animation: fadeUp .4s both; }
+  .fast .f .t { color: var(--muted); font-size: 14px; font-weight: 600; }
+  .fast .f .pt { color: var(--good); font-family: var(--font-head); font-weight: var(--head-weight); }
+  .fast .f .rk { font-family: var(--font-head); width: 26px; text-align: center; }
+  .fast-title { text-align: center; font-weight: 700; color: var(--muted); font-size: 14px; letter-spacing: .06em; margin-bottom: -6px; }
+  .timebtns { display: flex; gap: 6px; }
+  select.trk { background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 7px 10px; font-weight: 700; font-size: 13px; }
+  select.trk option { color: #111; }
   .vol { display: flex; align-items: center; gap: 6px; }
   .vol input { width: 80px; accent-color: var(--accent); }
   @media (max-width: 900px) { .setup, .lobby, .lbgrid { grid-template-columns: 1fr; } .qmid { grid-template-columns: 1fr; } }
@@ -111,12 +125,13 @@
 <header class="bar">
   <img class="logo hidden" id="logo" alt="">
   <div>
-    <div class="title" id="hTitle">실시간 퀴즈</div>
+    <div class="title" id="hTitle" title="눌러서 과정명 고치기" spellcheck="false">실시간 퀴즈</div>
     <div class="sub" id="hSub"></div>
   </div>
   <span class="sp"></span>
   <span class="pill accent hidden" id="hPin"></span>
   <span class="pill hidden" id="hCount"></span>
+  <select class="trk" id="trackSel" title="문제 풀 때 나오는 음악"></select>
   <span class="vol"><button class="iconbtn" id="sndBtn" title="효과음 켜기/끄기"></button><input type="range" id="sndVol" min="0" max="1" step="0.05" title="소리 크기"></span>
   <button class="iconbtn" id="fsBtn" title="전체 화면">⛶ 전체 화면</button>
 </header>
@@ -127,6 +142,7 @@
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="shared.js"></script>
 <script src="sound.js"></script>
+<script src="avatar.js"></script>
 <script>
 const { rpc, sb, esc, $, toast, errMsg, TEAM_NAMES, TEAM_COLORS, SHAPES, SCALE_LABELS, TYPE_LABEL } = QL;
 const S = QLSound;
@@ -142,6 +158,22 @@ function drawSnd() { $('#sndBtn').textContent = S.isOn() ? '🔊 효과음' : '�
 $('#sndBtn').onclick = () => { S.setOn(!S.isOn()); drawSnd(); if (S.isOn()) S.join(); };
 $('#sndVol').oninput = e => S.setVol(+e.target.value);
 drawSnd();
+$('#trackSel').innerHTML = Object.entries(S.TRACKS).map(([k, v]) => `<option value="${k}">🎵 ${v.label}</option>`).join('');
+$('#trackSel').value = S.track();
+$('#trackSel').onchange = e => { S.setTrack(e.target.value); };
+// 과정명 클릭해서 바로 고치기
+const hT = $('#hTitle');
+hT.onclick = () => { if (hT.isContentEditable) return; hT.contentEditable = 'true'; hT.focus(); document.execCommand && document.execCommand('selectAll', false, null); };
+hT.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); hT.blur(); } if (e.key === 'Escape') { hT.textContent = hT.dataset.v || ''; hT.blur(); } };
+hT.onblur = () => {
+  hT.contentEditable = 'false';
+  const v = hT.textContent.trim().slice(0, 40);
+  if (!v || v === hT.dataset.v) { hT.textContent = hT.dataset.v || ''; return; }
+  if (H && host) { const th = Object.assign({}, H.room.settings.theme || {}, { org: v }); act('settings', { theme: th }); }
+  else { setup.org = v; setup.org_custom = true; const i = $('#org'); if (i) i.value = v; localStorage.setItem('ql_setup', JSON.stringify(setup)); }
+  hT.dataset.v = v; toast('과정명을 바꿨어요.');
+};
+const avatarOf = (p, size) => QLAvatar.svg(p && p.avatar, size);
 
 /* ---------------- PIN ---------------- */
 async function askPin() {
@@ -171,7 +203,7 @@ async function askPin() {
 }
 
 /* ---------------- 방 설정 ---------------- */
-const setup = { set_id: null, team_mode: false, team_count: 2, team_pick: 'auto', theme: 'basic', org: '', accent: '', logo: '', auto_reveal: true, phone_view: 'full' };
+const setup = { set_id: null, team_mode: false, team_count: 2, team_pick: 'auto', theme: 'basic', org: '', accent: '', logo: '', auto_reveal: true, phone_view: 'full', short_url: '숏.한국/빵/퀴즈', org_custom: false };
 async function showSetup() {
   cleanupLive(); S.stopTension();
   $('#hPin').classList.add('hidden'); $('#hCount').classList.add('hidden');
@@ -183,6 +215,8 @@ async function showSetup() {
   try { sets = await rpc('admin_list_sets', { p_pin: adminPin }); }
   catch (e) { if (/bad_pin/.test(e.message)) { localStorage.removeItem(PIN_KEY); return askPin(); } toast(errMsg(e)); }
   if (!sets.find(s => s.id === setup.set_id)) setup.set_id = sets[0] && sets[0].id;
+  const titleOf = id => ((sets.find(x => x.id === id) || {}).title || '');
+  if (!setup.org_custom || !setup.org) { setup.org = titleOf(setup.set_id); setup.org_custom = false; }
   main.innerHTML = `<div class="setup">
     <div class="card">
       <h2 class="head">퀴즈 세트</h2>
@@ -208,8 +242,11 @@ async function showSetup() {
       <label class="lbl">화면 테마</label>
       <div class="opt" id="optTheme">${Object.entries(QL.THEMES).map(([k, v]) => `<button data-v="${k}" title="${v.desc}">${v.label}</button>`).join('')}</div>
       <p class="hint" id="themeDesc"></p>
-      <label class="lbl">과정명 / 기관명</label>
+      <label class="lbl">과정명 (처음에는 퀴즈 이름, 진행 중에도 화면 위 제목을 눌러 고칠 수 있어요)</label>
       <input class="input" id="org" maxlength="40" placeholder="예: 파이보와 함께하는 AI 진로의 날" value="${esc(setup.org)}">
+      <label class="lbl">강사 화면에 보일 참여 주소</label>
+      <input class="input" id="shortUrl" maxlength="60" value="${esc(setup.short_url)}" placeholder="예: 숏.한국/빵/퀴즈">
+      <p class="hint">QR 코드는 이 주소와 상관없이 방 번호까지 넣어서 바로 들어오게 만들어요.</p>
       <div class="row" style="margin-top:12px">
         <label class="btn small" style="cursor:pointer">로고 올리기<input type="file" id="logoFile" accept="image/*" hidden></label>
         <button class="btn small ${setup.logo ? '' : 'hidden'}" id="logoDel">로고 빼기</button>
@@ -241,9 +278,10 @@ async function showSetup() {
   bindOpt('#optView', 'phone_view', v => v);
   bindOpt('#optTheme', 'theme', v => v);
   afterChange();
-  $('#sets').onchange = e => { setup.set_id = e.target.value; afterChange(); };
+  $('#sets').onchange = e => { setup.set_id = e.target.value; if (!setup.org_custom) { setup.org = titleOf(setup.set_id); $('#org').value = setup.org; } afterChange(); };
+  $('#shortUrl').oninput = e => { setup.short_url = e.target.value; afterChange(); };
   $('#reloadSets').onclick = showSetup;
-  $('#org').oninput = e => { setup.org = e.target.value; afterChange(); };
+  $('#org').oninput = e => { setup.org = e.target.value; setup.org_custom = !!e.target.value && e.target.value !== titleOf(setup.set_id); afterChange(); };
   $('#accent').oninput = e => { setup.accent = e.target.value; afterChange(); };
   $('#accentReset').onclick = () => { setup.accent = ''; afterChange(); };
   $('#autoRev').onchange = e => { setup.auto_reveal = e.target.checked; afterChange(); };
@@ -260,7 +298,7 @@ async function showSetup() {
     const settings = {
       team_mode: setup.team_mode, team_count: setup.team_count, team_pick: setup.team_pick,
       auto_reveal: setup.auto_reveal, max_players: 190,
-      theme: { name: setup.theme, org: setup.org, accent: setup.accent || null, logo: setup.logo || null, phone_view: setup.phone_view }
+      theme: { name: setup.theme, org: setup.org || titleOf(setup.set_id), accent: setup.accent || null, logo: setup.logo || null, phone_view: setup.phone_view, short_url: setup.short_url || '' }
     };
     try {
       const r = await rpc('host_create_room', { p_pin: adminPin, p_set_id: setup.set_id, p_settings: settings });
@@ -272,7 +310,7 @@ async function showSetup() {
 }
 function setHeader(theme) {
   theme = theme || { org: setup.org, logo: setup.logo };
-  $('#hTitle').textContent = theme.org || '실시간 퀴즈';
+  if (!hT.isContentEditable) { hT.textContent = theme.org || '실시간 퀴즈'; hT.dataset.v = hT.textContent; }
   $('#hSub').textContent = H ? H.room.set_title : '';
   const lg = $('#logo');
   if (theme.logo) { lg.src = theme.logo; lg.classList.remove('hidden'); } else lg.classList.add('hidden');
@@ -332,11 +370,11 @@ function joinUrl() { return QL.baseUrl() + '?pin=' + H.room.pin; }
 function viewLobby(changed) {
   const team = H.room.settings.team_mode;
   if (changed) {
-    const short = QL.baseUrl().replace(/^https?:\/\//, '');
+    const short = ((H.room.settings.theme || {}).short_url) || QL.baseUrl().replace(/^https?:\/\//, '');
     main.innerHTML = `<div class="lobby">
       <div class="card joinbox">
         <div class="eyebrow">참여 주소</div>
-        <div class="url" style="margin-top:4px">${esc(short)}</div>
+        <div class="url" style="margin-top:4px;font-size:24px;color:var(--ink);font-weight:800">${esc(short)}</div>
         <div class="eyebrow" style="margin-top:18px">방 번호</div>
         <div class="pin">${H.room.pin}</div>
         <div id="qr"></div>
@@ -359,7 +397,7 @@ function viewLobby(changed) {
   lastPlayers = H.players.length;
   $('#lockBtn').textContent = H.room.locked ? '🔒 입장 잠김 (풀기)' : '입장 잠그기';
   $('#cnt').textContent = H.players.length ? `${H.players.length}명 들어왔어요` : '참가자를 기다리는 중…';
-  const chip = p => `<span class="p" data-id="${p.id}" title="눌러서 내보내기">${esc(p.nickname)}</span>`;
+  const chip = p => `<span class="p" data-id="${p.id}" title="눌러서 내보내기">${avatarOf(p, 34)}${esc(p.nickname)}</span>`;
   const sorted = [...H.players].reverse();
   let html;
   if (team) {
@@ -372,8 +410,9 @@ function viewLobby(changed) {
       }).join('') + `</div>`;
   } else html = `<div class="players">${sorted.map(chip).join('')}</div>`;
   const pl = $('#plist');
-  if (pl.dataset.sig !== sorted.map(p => p.id).join()) {
-    pl.innerHTML = html; pl.dataset.sig = sorted.map(p => p.id).join();
+  const sig = sorted.map(p => p.id + JSON.stringify(p.avatar || '')).join();
+  if (pl.dataset.sig !== sig) {
+    pl.innerHTML = html; pl.dataset.sig = sig;
     pl.querySelectorAll('.p').forEach(el => el.onclick = () => { if (confirm(el.textContent + ' 님을 내보낼까요?')) act('kick', { player_id: el.dataset.id }); });
   }
 }
@@ -403,8 +442,17 @@ function viewQuestion(changed) {
       ${(q.type === 'mc' || q.type === 'ox' || q.type === 'poll') ? choiceTiles(q) : ''}
     </div>`;
     controls.innerHTML = `<span class="hint">방 번호 ${H.room.pin}</span><span class="sp"></span>
+      ${timed ? `<span class="timebtns"><button class="btn" id="tMinus">− 10초</button><button class="btn" id="tPlus">+ 10초</button></span>` : ''}
       <button class="btn primary big" id="revealBtn">${survey ? '결과 보기' : '정답 공개'}</button>`;
     $('#revealBtn').onclick = () => act('reveal');
+    if (timed) {
+      const adj = async d => {
+        await act('time', { delta: d }); (d > 0 ? S.plus : S.minus)();
+        const end = new Date(H.room.q_started_at).getTime() - offset + curQ().time * 1000;
+        if (timeupPlayed === idx && end > Date.now()) { timeupPlayed = -1; if (isQuiz(q)) S.startMusic(end); } else S.setEnd(end);
+      };
+      $('#tMinus').onclick = () => adj(-10); $('#tPlus').onclick = () => adj(10);
+    }
     clearInterval(tickTimer);
     const started = new Date(H.room.q_started_at).getTime();
     if (isQuiz(q)) { S.start(); S.startTension(timed ? started - offset + q.time * 1000 : null); }
@@ -412,11 +460,12 @@ function viewQuestion(changed) {
     if (timed) {
       const tick = () => {
         if (!H || H.room.status !== 'question') return clearInterval(tickTimer);
-        const left = q.time * 1000 - (Date.now() + offset - started);
+        const qt = curQ().time || q.time;
+        const left = qt * 1000 - (Date.now() + offset - started);
         const sec = Math.max(0, Math.ceil(left / 1000));
         const tn = $('#tn'), arc = $('#arc'); if (!tn) return;
         tn.textContent = sec; $('#ring').classList.toggle('low', sec <= 5 && sec > 0);
-        arc.setAttribute('stroke-dashoffset', String(414.7 * (1 - Math.max(0, left) / (q.time * 1000))));
+        arc.setAttribute('stroke-dashoffset', String(414.7 * (1 - Math.max(0, Math.min(1, left / (qt * 1000))))));
         if (left <= 0 && timeupPlayed !== idx) { timeupPlayed = idx; S.stopTension(); S.timeup(); }
         if (left <= -1200 && H.room.settings.auto_reveal && autoRevealDone !== idx) { autoRevealDone = idx; act('reveal'); }
       };
@@ -478,6 +527,9 @@ function viewReveal(changed) {
         <div class="col" style="height:${(counts[i] || 0) / max * 100}%;background:${color}"></div>
         <div class="lab"><span class="k" style="background:${color}">${keyTxt(q, i)}</span>${q.type === 'ox' ? '' : esc(c)}</div></div>`;
     }).join('') + `</div>`;
+    const fast = stats.fastest || [];
+    if (isQuiz(q) && fast.length) body += `<div class="fast-title">⚡ 이번 문제 가장 빨리 맞힌 사람</div><div class="fast">${fast.map((f, i) =>
+      `<div class="f" style="animation-delay:${0.5 + i * 0.12}s"><span class="rk">${i + 1}</span>${QLAvatar.svg(f.avatar, 38)}<span>${esc(f.nickname)}</span><span class="t">${(f.ms / 1000).toFixed(1)}초</span><span class="pt">+${(f.points || 0).toLocaleString()}</span></div>`).join('')}</div>`;
     if (q.explanation) body += `<div class="expl fadeup">💡 ${esc(q.explanation)}</div>`;
   } else if (q.type === 'scale') {
     const counts = stats.counts || [0, 0, 0, 0, 0]; const max = Math.max(1, ...counts);
@@ -521,7 +573,7 @@ function viewLeaderboard(changed) {
     main.dataset.sig = sig;
     const delay = changed ? 1.2 : 0;
     const indiv = `<div class="lb">${top.map((p, i) => `<div class="r" style="animation-delay:${delay + (4 - i) * 0.12}s"><span class="no">${i + 1}</span>
-      <span>${esc(p.nickname)}</span>${team && p.team != null ? `<span class="tm" style="background:${TEAM_COLORS[p.team]}">${TEAM_NAMES[p.team]}</span>` : ''}
+      ${avatarOf(p, 46)}<span>${esc(p.nickname)}</span>${team && p.team != null ? `<span class="tm" style="background:${TEAM_COLORS[p.team]}">${TEAM_NAMES[p.team]}</span>` : ''}
       <span class="sc">${p.score.toLocaleString()}</span></div>`).join('')}</div>`;
     const teams = team ? `<div><div class="eyebrow" style="margin-bottom:10px">팀 순위 (평균)</div><div class="lb">${teamRanking().map((x, i) =>
       `<div class="r" style="animation-delay:${delay + i * 0.12}s"><span class="no">${i + 1}</span><span><span class="dot" style="background:${TEAM_COLORS[x.t]}"></span>${TEAM_NAMES[x.t]}</span>
@@ -544,7 +596,7 @@ function viewEnd(changed) {
   const D = 1.6;
   main.innerHTML = `
     ${team && tr.length ? `<div class="winner-team head pop" style="animation-delay:${D + 1.6}s">우승 <span style="color:${TEAM_COLORS[tr[0].t]}">${TEAM_NAMES[tr[0].t]}</span> <span class="muted" style="font-size:22px">평균 ${tr[0].avg.toLocaleString()}점</span></div>` : ''}
-    <div class="podium">${order.map(i => p[i] ? `<div class="s"><div class="name" style="animation-delay:${D + 0.5 + (2 - i) * 0.55}s">${esc(p[i].nickname)}</div>
+    <div class="podium">${order.map(i => p[i] ? `<div class="s"><div class="name" style="animation-delay:${D + 0.5 + (2 - i) * 0.55}s"><div style="display:flex;justify-content:center;margin-bottom:6px">${avatarOf(p[i], i === 0 ? 96 : 76)}</div>${esc(p[i].nickname)}</div>
       <div class="pts" style="animation-delay:${D + 0.5 + (2 - i) * 0.55}s">${p[i].score.toLocaleString()}점  |  정답 ${p[i].correct}개</div>
       <div class="blk" style="height:${heights[i]};background:${colors[i]};animation-delay:${D + (2 - i) * 0.55}s">${i + 1}</div></div>` : '').join('')}</div>`;
   S.drumroll(D); setTimeout(() => { S.fanfare(); QL.confetti(150); }, (D + 1.6) * 1000);
