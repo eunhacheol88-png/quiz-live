@@ -11,6 +11,22 @@
   header.bar .sp { flex: 1; }
   header.bar a { color: #fff; }
   .wrap { max-width: 980px; margin: 0 auto; padding: 22px 18px 120px; }
+  /* 왼쪽 문제 목록 (끌어서 순서 바꾸기) */
+  .qnav { position: fixed; left: 14px; top: 76px; bottom: 90px; width: 230px; overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 10px; z-index: 5; }
+  .qnav .t { font-size: 13px; color: #888; font-weight: 700; margin: 2px 4px 8px; }
+  .qnav .it { display: flex; gap: 8px; align-items: flex-start; padding: 8px 8px; border-radius: 10px; border: 2px solid transparent; background: var(--surface2, #f3f3f5); margin-bottom: 6px; cursor: grab; user-select: none; }
+  .qnav .it:hover { border-color: var(--accent); }
+  .qnav .it.dragging { opacity: .35; }
+  .qnav .it.over-top { box-shadow: 0 -3px 0 0 var(--accent); }
+  .qnav .it.over-bot { box-shadow: 0 3px 0 0 var(--accent); }
+  .qnav .n { font-weight: 900; color: var(--accent); min-width: 22px; }
+  .qnav .b { min-width: 0; flex: 1; }
+  .qnav .ty { font-size: 12px; color: #888; font-weight: 700; }
+  .qnav .tx { font-size: 13px; font-weight: 600; color: #222; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .qnav .grip { color: #bbb; font-size: 16px; line-height: 1; padding-top: 2px; }
+  .qcard.flash { box-shadow: 0 0 0 4px var(--accent); transition: box-shadow .3s; }
+  @media (min-width: 1240px) { body.has-nav .wrap { margin-left: 270px; } }
+  @media (max-width: 1239px) { .qnav { position: static; width: auto; max-height: 260px; margin: 0 0 12px; } }
   h1 { font-size: 24px; }
   .setlist { display: grid; gap: 10px; margin-top: 14px; }
   .setrow { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; }
@@ -93,11 +109,12 @@ let dirty = false;
 const COLORS = ['#ff5c5c', '#4d8dff', '#e8a317', '#22b573', '#9b6bff', '#ff8a3d'];
 const TIMES = [[5, '5초'], [10, '10초'], [20, '20초'], [30, '30초'], [45, '45초'], [60, '60초'], [90, '90초'], [120, '2분'], [0, '제한 없음']];
 
-function setDirty(v) { dirty = v; $('#dirty').innerHTML = v ? '<span class="dirty">● 저장하지 않은 내용이 있어요</span>' : '<span style="color:#1f9a5f;font-weight:700">✔ 저장됨</span>'; }
+function setDirty(v) { dirty = v; if (cur) drawNav(); $('#dirty').innerHTML = v ? '<span class="dirty">● 저장하지 않은 내용이 있어요</span>' : '<span style="color:#1f9a5f;font-weight:700">✔ 저장됨</span>'; }
 window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ---------- PIN ---------- */
 async function gate() {
+  document.body.classList.remove('has-nav');
   $('#savebar').classList.add('hidden'); $('#lockBtn').classList.add('hidden');
   let st = { has_pin: true };
   try { st = await rpc('admin_status'); } catch (e) { toast(errMsg(e)); }
@@ -140,6 +157,7 @@ async function gate() {
 async function showList() {
   $('#lockBtn').classList.remove('hidden');
   if (dirty && !confirm('저장하지 않은 내용이 사라져요. 목록으로 갈까요?')) return;
+  document.body.classList.remove('has-nav'); navSig = '';
   setDirty(false); cur = null;
   $('#savebar').classList.add('hidden');
   let sets = [];
@@ -240,7 +258,8 @@ function openSet(s, isNew) {
   draw();
 }
 function draw() {
-  app.innerHTML = `<input class="input" id="title" maxlength="100" value="${esc(cur.title)}" style="font-size:24px;font-weight:800" placeholder="퀴즈 세트 이름">
+ document.body.classList.add('has-nav');
+  app.innerHTML = `<aside class="qnav" id="qnav"></aside><input class="input" id="title" maxlength="100" value="${esc(cur.title)}" style="font-size:24px;font-weight:800" placeholder="퀴즈 세트 이름">
     <div id="qs"></div>
     <div class="addrow">${Object.entries(TYPE_LABEL).map(([k, v]) => `<button data-add="${k}">+ ${v}</button>`).join('')}</div>
     <p style="color:#888;font-size:14px;margin-top:14px">객관식과 O/X는 점수가 있어요. 투표, 척도, 워드클라우드, 자유 응답은 점수 없이 생각을 모아요.</p>`;
@@ -255,6 +274,33 @@ function drawQs() {
   const box = $('#qs');
   box.innerHTML = cur.questions.map((q, i) => qCard(q, i)).join('');
   box.querySelectorAll('.qcard').forEach((el, i) => bindQ(el, i));
+  drawNav();
+}
+// 왼쪽 목록: 눌러서 이동, 끌어서 순서 바꾸기
+let dragFrom = -1, navSig = '';
+function drawNav() {
+  const nav = document.getElementById('qnav'); if (!nav || !cur) return;
+  const items = cur.questions.map((q, i) => [i, TYPE_LABEL[q.type] || '', (q.type === 'shout' ? (q.word || '') : (q.text || '')).replace(/\s+/g, ' ').trim() || '(문제를 적어 주세요)']);
+  const sig = JSON.stringify(items); if (sig === navSig) return; navSig = sig;
+  nav.innerHTML = `<div class="t">문제 ${items.length}개  |  끌어서 순서 바꾸기</div>` + items.map(([i, ty, tx]) =>
+    `<div class="it" draggable="true" data-i="${i}" title="끌어서 옮기기, 누르면 그 문제로 이동"><span class="grip">⠿</span><span class="n">${i + 1}</span><span class="b"><div class="ty">${esc(ty)}</div><div class="tx">${esc(tx)}</div></span></div>`).join('');
+  nav.querySelectorAll('.it').forEach(el => {
+    const i = +el.dataset.i;
+    el.onclick = () => { const c = document.querySelector(`.qcard[data-i="${i}"]`); if (c) { c.scrollIntoView({ behavior: 'smooth', block: 'center' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 900); } };
+    el.ondragstart = e => { dragFrom = i; el.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(i)); } catch (_) {} };
+    el.ondragend = () => { dragFrom = -1; nav.querySelectorAll('.it').forEach(x => x.classList.remove('dragging', 'over-top', 'over-bot')); };
+    el.ondragover = e => { if (dragFrom < 0) return; e.preventDefault(); const r = el.getBoundingClientRect(); const top = e.clientY < r.top + r.height / 2;
+      nav.querySelectorAll('.it').forEach(x => x.classList.remove('over-top', 'over-bot')); el.classList.add(top ? 'over-top' : 'over-bot'); };
+    el.ondrop = e => {
+      e.preventDefault(); if (dragFrom < 0) return;
+      const r = el.getBoundingClientRect(); let to = e.clientY < r.top + r.height / 2 ? i : i + 1;
+      const from = dragFrom; dragFrom = -1;
+      if (to > from) to--; if (to === from) return drawNav(navSig = '');
+      const [m] = cur.questions.splice(from, 1); cur.questions.splice(to, 0, m);
+      navSig = ''; setDirty(true); drawQs();
+      const c = document.querySelector(`.qcard[data-i="${to}"]`); if (c) { c.scrollIntoView({ behavior: 'smooth', block: 'center' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 900); }
+    };
+  });
 }
 const scoreOf = q => ['normal', 'double', 'practice'].includes(q.score) ? q.score : (q.double ? 'double' : 'normal');
 function shoutCard(q, i) {
