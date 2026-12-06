@@ -125,13 +125,13 @@ async function gate() {
   app.innerHTML = `<div class="card" style="max-width:440px;margin:8vh auto">
     ${st.has_pin ? `<h1 class="head">강사 PIN 넣기</h1>
       <input class="input" id="p1" type="password" inputmode="numeric" placeholder="PIN" style="margin-top:14px">
-      <label class="check" style="display:flex;gap:8px;margin-top:12px;font-weight:600"><input type="checkbox" id="rem" checked> 이 기기에서 기억하기</label>
+      <label class="check" style="display:flex;gap:8px;margin-top:12px;font-weight:600"><input type="checkbox" id="rem"> 이 기기에서 기억하기</label>
       <button class="btn primary big" id="go" style="width:100%;margin-top:14px">들어가기</button>`
     : `<h1 class="head">강사 PIN 만들기</h1>
       <p style="color:#666">처음 한 번만 만들어요. 문제 만들기와 강사 진행 화면에 들어갈 때 써요. 학생에게는 알려주지 마세요.</p>
       <input class="input" id="p1" type="password" inputmode="numeric" placeholder="PIN (6자리 이상)">
       <input class="input" id="p2" type="password" inputmode="numeric" placeholder="한 번 더" style="margin-top:8px">
-      <label class="check" style="display:flex;gap:8px;margin-top:12px;font-weight:600"><input type="checkbox" id="rem" checked> 이 기기에서 기억하기</label>
+      <label class="check" style="display:flex;gap:8px;margin-top:12px;font-weight:600"><input type="checkbox" id="rem"> 이 기기에서 기억하기</label>
       <button class="btn primary big" id="go" style="width:100%;margin-top:14px">만들기</button>`}
   </div>`;
   const go = async () => {

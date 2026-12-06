@@ -229,7 +229,7 @@ async function askPin() {
     <h2 class="head" style="font-size:26px;margin-bottom:6px">강사 PIN</h2>
     ${st.has_pin ? `<p class="muted" style="margin-top:0">문제 만들기에서 정한 PIN을 넣어 주세요.</p>
       <input class="input" id="pin" type="password" inputmode="numeric" placeholder="PIN">
-      <label class="check"><input type="checkbox" id="remember" checked> 이 컴퓨터에서 기억하기</label>
+      <label class="check"><input type="checkbox" id="remember"> 이 컴퓨터에서 기억하기</label>
       <button class="btn primary big" id="ok" style="width:100%;margin-top:16px">확인</button>`
     : `<p class="muted">아직 강사 PIN이 없어요. 먼저 <a href="editor.html" style="color:var(--accent)">문제 만들기</a>에서 PIN을 만들어 주세요.</p>`}
   </div>`;
