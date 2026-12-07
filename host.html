@@ -261,6 +261,8 @@ async function showSetup() {
   catch (e) { if (/bad_pin/.test(e.message)) { clearTok(); return askPin(); } toast(errMsg(e)); }
   if (!sets.find(s => s.id === setup.set_id)) setup.set_id = sets[0] && sets[0].id;
   const titleOf = id => ((sets.find(x => x.id === id) || {}).title || '');
+  const logoOf = id => ((sets.find(x => x.id === id) || {}).logo || '');
+  setup.logo = logoOf(setup.set_id); // 로고는 퀴즈 세트마다 따로 (서버에 저장)
   if (!setup.org_custom || !setup.org) { setup.org = titleOf(setup.set_id); setup.org_custom = false; }
   main.innerHTML = `<div class="setup">
     <div class="card">
@@ -300,7 +302,8 @@ async function showSetup() {
       <label class="lbl">강사 화면에 보일 참여 주소</label>
       <input class="input" id="shortUrl" maxlength="60" value="${esc(setup.short_url)}" placeholder="예: 숏.한국/빵/퀴즈">
       <p class="hint">QR 코드는 이 주소와 상관없이 방 번호까지 넣어서 바로 들어오게 만들어요.</p>
-      <div class="row" style="margin-top:12px">
+      <label class="lbl">로고 (고른 퀴즈 세트에만 붙어요. 다른 세트는 따로)</label>
+      <div class="row" style="margin-top:4px">
         <label class="btn small" style="cursor:pointer">로고 올리기<input type="file" id="logoFile" accept="image/*" hidden></label>
         <button class="btn small ${setup.logo ? '' : 'hidden'}" id="logoDel">로고 빼기</button>
         <img id="logoPrev" src="${esc(setup.logo)}" style="height:30px;${setup.logo ? '' : 'display:none'}">
@@ -337,19 +340,26 @@ async function showSetup() {
   bindOpt('#optView', 'phone_view', v => v);
   bindOpt('#optTheme', 'theme', v => v);
   afterChange();
-  $('#sets').onchange = e => { setup.set_id = e.target.value; if (!setup.org_custom) { setup.org = titleOf(setup.set_id); $('#org').value = setup.org; } afterChange(); };
+  $('#sets').onchange = e => { setup.set_id = e.target.value; setup.logo = logoOf(setup.set_id); drawLogo(); if (!setup.org_custom) { setup.org = titleOf(setup.set_id); $('#org').value = setup.org; } afterChange(); };
   $('#shortUrl').oninput = e => { setup.short_url = e.target.value; afterChange(); };
   $('#reloadSets').onclick = showSetup;
   $('#org').oninput = e => { setup.org = e.target.value; setup.org_custom = !!e.target.value && e.target.value !== titleOf(setup.set_id); afterChange(); };
   $('#accent').oninput = e => { setup.accent = e.target.value; afterChange(); };
   $('#accentReset').onclick = () => { setup.accent = ''; afterChange(); };
   $('#autoRev').onchange = e => { setup.auto_reveal = e.target.checked; afterChange(); };
+  const drawLogo = () => { $('#logoPrev').src = setup.logo || ''; $('#logoPrev').style.display = setup.logo ? '' : 'none'; $('#logoDel').classList.toggle('hidden', !setup.logo); };
+  const saveLogo = async url => {
+    if (!setup.set_id) throw new Error('퀴즈 세트를 먼저 골라 주세요');
+    await rpc('admin_set_logo', { p_pin: adminPin, p_id: setup.set_id, p_logo: url || null });
+    const st = sets.find(x => x.id === setup.set_id); if (st) st.logo = url || null;
+    setup.logo = url || ''; drawLogo(); afterChange();
+  };
   $('#logoFile').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
-    try { toast('로고를 올리는 중…'); setup.logo = await QL.uploadImage(f, 400); $('#logoPrev').src = setup.logo; $('#logoPrev').style.display = ''; $('#logoDel').classList.remove('hidden'); afterChange(); }
+    try { toast('로고를 올리는 중…'); const url = await QL.uploadImage(f, 400); await saveLogo(url); toast('이 퀴즈 세트에만 로고를 넣었어요'); }
     catch (err) { toast('로고를 올리지 못했어요.'); }
   };
-  $('#logoDel').onclick = () => { setup.logo = ''; $('#logoPrev').style.display = 'none'; $('#logoDel').classList.add('hidden'); afterChange(); };
+  $('#logoDel').onclick = async () => { try { await saveLogo(''); toast('이 퀴즈 세트의 로고를 뺐어요'); } catch (e) { toast(errMsg(e)); } };
   $('#logout').onclick = lockScreen;
   $('#create').onclick = async () => {
     if (!setup.set_id) return toast('퀴즈 세트를 골라 주세요.');
