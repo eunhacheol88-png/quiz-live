@@ -10,7 +10,7 @@ window.QL = (function () {
   const ERR = {
     bad_pin: '강사 PIN이 맞지 않아요.',
     too_many_attempts: 'PIN을 너무 많이 틀렸어요. 10분 뒤에 다시 해 주세요.',
-    pin_too_short: 'PIN은 4자리 이상으로 정해 주세요.',
+    pin_too_short: 'PIN은 6자리 이상으로 정해 주세요.',
     already_set: '강사 PIN이 이미 있어요.',
     no_room: '방을 찾을 수 없어요. 번호를 다시 확인해 주세요.',
     locked: '선생님이 입장을 잠갔어요.',
@@ -18,6 +18,9 @@ window.QL = (function () {
     no_name: '이름(닉네임)을 넣어 주세요.',
     name_taken: '같은 이름이 이미 있어요. 다른 이름으로 해 주세요.',
     not_lobby: '퀴즈가 시작돼서 이름을 바꿀 수 없어요. 선생님께 말씀해 주세요.',
+    own_cell: '우리 팀 땅이에요. 다른 칸을 골라요.',
+    taken: '이미 칠해진 땅이에요. 빈 칸을 골라요.',
+    shield: '방금 칠해진 땅이라 이번 문제에는 빼앗을 수 없어요.',
     closed: '지금은 답을 받지 않아요.',
     late: '시간이 지나서 제출되지 않았어요.',
     already: '이미 답을 냈어요.',
