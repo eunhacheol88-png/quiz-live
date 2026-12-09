@@ -69,6 +69,22 @@
   .roster button.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
   .roster button[disabled] { opacity: .4; }
   .roster button small { font-size: 11px; font-weight: 600; color: var(--muted); }
+  .rv { width: 100%; max-width: 560px; display: grid; gap: 12px; padding-bottom: 30px; }
+  .rvhead { display: flex; align-items: center; gap: 10px; font-size: 18px; }
+  .rvhead .btn { width: auto; flex: none; } .rvhead b { white-space: nowrap; }
+  .rvtabs { display: flex; gap: 6px; }
+  .rvtabs button { flex: 1; padding: 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 800; }
+  .rvtabs button.on { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+  .rvc { background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--good); border-radius: 14px; padding: 12px 14px; display: grid; gap: 8px; text-align: left; }
+  .rvc.no { border-left-color: var(--danger); }
+  .rvc img { max-width: 100%; border-radius: 10px; }
+  .rvq { font-weight: 800; font-size: 16px; } .rvq span { color: var(--muted); margin-right: 6px; }
+  .rvch { display: grid; gap: 5px; }
+  .rvch div { padding: 7px 10px; border-radius: 10px; background: var(--surface2, #eee); font-weight: 600; font-size: 15px; }
+  .rvch div.c { background: color-mix(in srgb, var(--good) 22%, transparent); font-weight: 800; }
+  .rvch div.w { background: color-mix(in srgb, var(--danger) 20%, transparent); text-decoration: line-through; }
+  .rvch small { font-size: 11px; font-weight: 800; color: var(--muted); text-decoration: none; display: inline-block; margin-left: 6px; }
+  .rvx { font-size: 14px; color: var(--muted); }
   .ghost.fire { background: linear-gradient(90deg, #ff5c2a, #ffb020); color: #1d1d1f; font-size: 14px; }
   .ghost { width: 100%; text-align: center; font-size: 13px; font-weight: 700; color: var(--muted); background: var(--surface2, #eee); border-radius: 999px; padding: 6px 12px; margin-bottom: 8px; }
   .rbar { position: relative; width: 100%; height: 26px; border-radius: 999px; background: var(--surface2, #eee); border: 1px solid var(--line); margin: 22px 0 4px; }
@@ -272,6 +288,7 @@ function render() {
   const T = S.territory; const terrNow = S.room.mode === 'territory' && T && T.left > 0;
   const key = st + ':' + idx + ':' + (S.answer ? 'a' : 'n') + tkey + (S.survival ? ':S' + S.survival.lives : '') + (T ? ':L' + T.left + (terrNow ? JSON.stringify(T.cells) : '') : '');
   const chestNow = (S.room.mode === 'treasure' && tr && (tr.can_open || tr.pending)) || terrNow;
+  if (viewKey === 'review' && st === 'ended') return;   // 복습 중에는 화면을 그대로 둬요
   if (key === viewKey && (st !== 'leaderboard' || chestNow)) return;
   viewKey = key;
   clearInterval(tickTimer);
@@ -616,9 +633,35 @@ function viewEnd() {
     <div class="sub">맞힌 문제 ${S.me.correct_count}개</div>
     ${teamsHtml()}
     <div class="sub" style="margin-top:10px">함께해 주셔서 고마워요!</div>
+    <button class="btn primary" id="review">📖 문제 다시 보기 (틀린 문제, 정답, 해설)</button>
     <button class="btn ghost" id="leave">다른 방에 들어가기</button></div>`;
   if (top) { QL.confetti(90); vibrate([60, 80, 60, 80, 120]); }
   $('#leave').onclick = () => { localStorage.removeItem(KEY); me = null; cleanup(); showJoin(''); };
+  $('#review').onclick = showReview;
+}
+/* ---------- 수업 후 복습 ---------- */
+async function showReview() {
+  let list;
+  try { list = await rpc('player_review', { p_player: me.player_id, p_secret: me.secret }); } catch (e) { return toast(errMsg(e)); }
+  viewKey = 'review'; let onlyWrong = list.some(x => !x.ok);
+  const draw = () => {
+    const rows = list.filter(x => !onlyWrong || !x.ok);
+    const lab = (x, i) => x.type === 'ox' ? ['O', 'X'][i] : (i + 1) + '. ' + ((x.choices || [])[i] || '');
+    main.innerHTML = `<div class="rv">
+      <div class="rvhead"><button class="btn ghost small" id="rvBack">◀ 결과로</button><b>📖 문제 다시 보기</b></div>
+      <div class="rvtabs"><button data-w="1" class="${onlyWrong ? 'on' : ''}">틀린 문제 ${list.filter(x => !x.ok).length}</button><button data-w="0" class="${!onlyWrong ? 'on' : ''}">전체 ${list.length}</button></div>
+      ${rows.length ? rows.map(x => { const mine = x.mine || [], corr = x.correct || [];
+        return `<div class="rvc ${x.ok ? 'ok' : 'no'}"><div class="rvq"><span>Q${x.idx + 1}</span>${esc(x.text || '')}</div>
+          ${x.image ? `<img src="${esc(x.image)}" alt="">` : ''}
+          <div class="rvch">${(x.type === 'ox' ? ['O', 'X'] : (x.choices || [])).map((c, i) => `<div class="${corr.includes(i) ? 'c' : ''} ${mine.includes(i) && !corr.includes(i) ? 'w' : ''}">${esc(lab(x, i))}${corr.includes(i) ? ' ✓' : ''}${mine.includes(i) ? ' <small>내 답</small>' : ''}</div>`).join('')}</div>
+          ${!x.mine ? '<div class="rvx">이 문제는 답을 내지 않았어요</div>' : ''}
+          ${x.explanation ? `<div class="rvx">💡 ${esc(x.explanation)}</div>` : ''}</div>`; }).join('')
+        : '<div class="sub" style="margin-top:20px">🎉 틀린 문제가 없어요!</div>'}</div>`;
+    main.querySelectorAll('.rvtabs button').forEach(b => b.onclick = () => { onlyWrong = b.dataset.w === '1'; draw(); });
+    $('#rvBack').onclick = () => { viewKey = ''; render(); };
+    window.scrollTo(0, 0);
+  };
+  draw();
 }
 
 /* ---------------- 시작 ---------------- */
