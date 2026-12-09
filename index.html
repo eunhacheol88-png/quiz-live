@@ -64,6 +64,11 @@
   .tlist { width: 100%; display: grid; gap: 8px; max-height: 44vh; overflow: auto; }
   .tlist button { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 700; font-size: 16px; }
   .tlist button b { margin-left: auto; color: var(--accent); }
+  .roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; max-height: 42vh; overflow: auto; padding: 2px; }
+  .roster button { padding: 10px 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 700; font-size: 15px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .roster button.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+  .roster button[disabled] { opacity: .4; }
+  .roster button small { font-size: 11px; font-weight: 600; color: var(--muted); }
   .ghost { width: 100%; text-align: center; font-size: 13px; font-weight: 700; color: var(--muted); background: var(--surface2, #eee); border-radius: 999px; padding: 6px 12px; margin-bottom: 8px; }
   .rbar { position: relative; width: 100%; height: 26px; border-radius: 999px; background: var(--surface2, #eee); border: 1px solid var(--line); margin: 22px 0 4px; }
   .rfill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--accent); opacity: .35; transition: width 1.2s; }
@@ -135,8 +140,9 @@ function showJoin(prefillPin, info) {
     <div class="card">
       <label class="lbl" style="margin-top:0">방 번호</label>
       <input class="input" id="pin" inputmode="numeric" maxlength="6" placeholder="6자리 숫자" value="${esc(prefillPin || '')}" style="font-size:26px;letter-spacing:6px;text-align:center">
-      <label class="lbl">이름(닉네임)</label>
-      <input class="input" id="nick" maxlength="12" placeholder="화면에 보일 이름" autocomplete="off">
+      <div id="nickBox"><label class="lbl">이름(닉네임)</label>
+      <input class="input" id="nick" maxlength="12" placeholder="화면에 보일 이름" autocomplete="off"></div>
+      <div id="rosterBox" class="hidden"><label class="lbl">내 이름을 눌러요</label><div class="roster" id="rosterList"></div></div>
       <div id="teamBox" class="${teamPick ? '' : 'hidden'}">
         <label class="lbl">우리 팀 고르기</label>
         <div class="team-pick" id="teamPick"></div>
@@ -155,7 +161,18 @@ function showJoin(prefillPin, info) {
     });
   }
   if (teamPick) drawTeams(info);
-  let lastInfo = info;
+  let lastInfo = info, chosenRoster = null;
+  function drawRoster(inf) {
+    const has = inf && inf.roster && inf.roster.length;
+    $('#rosterBox').classList.toggle('hidden', !has); $('#nickBox').classList.toggle('hidden', !!has);
+    if (!has) return;
+    const box = $('#rosterList');
+    box.innerHTML = inf.roster.map(r => `<button data-i="${r.i}" ${r.taken ? 'disabled' : ''}>${esc(r.label)}${r.taken ? '<small>입장함</small>' : ''}</button>`).join('');
+    box.querySelectorAll('button:not([disabled])').forEach(b => b.onclick = () => {
+      chosenRoster = +b.dataset.i; box.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    });
+  }
+  drawRoster(info);
   $('#pin').addEventListener('input', async e => {
     const v = e.target.value.replace(/\D/g, ''); e.target.value = v;
     if (v.length === 6) {
@@ -165,25 +182,32 @@ function showJoin(prefillPin, info) {
       const tp = lastInfo.team_mode && lastInfo.team_pick === 'choose';
       $('#teamBox').classList.toggle('hidden', !tp);
       if (tp) drawTeams(lastInfo);
-      $('#nick').focus();
+      chosenRoster = null; drawRoster(lastInfo);
+      if (!lastInfo.roster) $('#nick').focus();
     }
   });
   $('#go').onclick = async () => {
     const pin = $('#pin').value.trim(), nick = $('#nick').value.trim();
+    const useRoster = lastInfo && lastInfo.roster && lastInfo.roster.length;
     if (pin.length !== 6) return toast('방 번호 6자리를 넣어 주세요.');
-    if (!nick) return toast('이름을 넣어 주세요.');
+    if (useRoster && chosenRoster === null) return toast('내 이름을 눌러 주세요.');
+    if (!useRoster && !nick) return toast('이름을 넣어 주세요.');
     const tp = lastInfo && lastInfo.team_mode && lastInfo.team_pick === 'choose';
     if (tp && chosenTeam === null) return toast('팀을 골라 주세요.');
     $('#go').disabled = true;
     try {
-      const r = await rpc('join_room', { p_room_pin: pin, p_nickname: nick, p_team: tp ? chosenTeam : null });
+      const r = useRoster ? await rpc('join_roster', { p_room_pin: pin, p_idx: chosenRoster, p_team: tp ? chosenTeam : null })
+        : await rpc('join_room', { p_room_pin: pin, p_nickname: nick, p_team: tp ? chosenTeam : null });
       me = { player_id: r.player_id, secret: r.secret, room_id: r.room_id, pin, nickname: r.nickname };
       save();
       myAv = QLAvatar.random();
       try { await rpc('set_avatar', { p_player: me.player_id, p_secret: me.secret, p_avatar: myAv }); } catch (_) {}
       history.replaceState(null, '', location.pathname);
       start();
-    } catch (e) { toast(errMsg(e)); $('#go').disabled = false; }
+    } catch (e) {
+      toast(errMsg(e)); $('#go').disabled = false;
+      if (/roster_taken|roster_only/.test(e.message || '')) { try { lastInfo = await rpc('room_info', { p_room_pin: pin }); chosenRoster = null; drawRoster(lastInfo); } catch (_) {} }
+    }
   };
   setTimeout(() => { const el = prefillPin ? $('#nick') : $('#pin'); if (el) el.focus(); }, 100);
 }

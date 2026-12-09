@@ -181,6 +181,10 @@
   .sv .sp .sk { position: absolute; right: -6px; bottom: -4px; font-size: 26px; }
   .sv .sp.hit { animation: shake .5s .3s both; }
   @keyframes shake { 0%,100% { transform: none; } 20% { transform: translateX(-6px) rotate(-3deg); } 40% { transform: translateX(6px) rotate(3deg); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+  .missing { margin-top: 16px; padding: 12px 14px; border-radius: 14px; border: 1px dashed var(--line); }
+  .missing > div:last-child { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .missing span { padding: 4px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-weight: 700; font-size: 14px; opacity: .75; }
+  .missing.ok { font-weight: 800; border-style: solid; }
 </style>
 </head>
 <body>
@@ -204,6 +208,14 @@
   <div style="display:flex;gap:14px;align-items:center;margin-bottom:16px"><span id="pmAv"></span>
     <label style="flex:1;display:grid;gap:4px;font-size:14px;opacity:.8">이름 (12자까지)<input id="pmName" maxlength="12" style="height:46px;font-size:18px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface2,#f3f3f3);color:inherit"></label></div>
   <div class="qacts"><button class="btn ghost" id="pmKick" style="margin-right:auto">내보내기</button><button class="btn ghost" id="pmNo">닫기</button><button class="btn primary" id="pmSave">이름 바꾸기</button></div>
+</div></div>
+<div class="qmodal hidden" id="rosterDlg"><div class="qbox" style="width:min(560px,94vw)">
+  <h3>📋 반 명단</h3>
+  <p style="margin-bottom:10px">한 줄에 한 명씩 적어요. 번호를 앞에 붙여도 돼요(예: 5 김지우). 학생 화면에는 번호와 이름이 그대로 보이고, 퀴즈 이름은 이름만 써요.</p>
+  <input id="rsTitle" maxlength="60" placeholder="명단 이름 (예: 옥길새길중 3학년 2반)" style="width:100%;height:44px;font-size:16px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface2,#f3f3f3);color:inherit;margin-bottom:8px">
+  <textarea id="rsNames" rows="10" placeholder="1 김지우&#10;2 박민준&#10;3 이서연" style="width:100%;font-size:15px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface2,#f3f3f3);color:inherit;resize:vertical;font-family:inherit"></textarea>
+  <div class="muted" id="rsCount" style="font-size:13px;margin:4px 0 12px"></div>
+  <div class="qacts"><button class="btn ghost" id="rsDel" style="margin-right:auto">명단 지우기</button><button class="btn ghost" id="rsNo">닫기</button><button class="btn primary" id="rsSave">저장</button></div>
 </div></div>
 <div class="qmodal hidden" id="quitDlg"><div class="qbox">
   <h3>퀴즈를 완전히 끝낼까요?</h3>
@@ -283,7 +295,7 @@ async function askPin() {
 }
 
 /* ---------------- 방 설정 ---------------- */
-const setup = { set_id: null, team_mode: false, team_count: 2, team_pick: 'auto', theme: 'basic', org: '', accent: '', logo: '', auto_reveal: true, phone_view: 'full', short_url: '숏.한국/빵/퀴즈', org_custom: false, mode: 'classic', attack: true, warmup: false, grid: 'm', lives: 1 };
+const setup = { set_id: null, team_mode: false, team_count: 2, team_pick: 'auto', theme: 'basic', org: '', accent: '', logo: '', auto_reveal: true, phone_view: 'full', short_url: '숏.한국/빵/퀴즈', org_custom: false, mode: 'classic', attack: true, warmup: false, grid: 'm', lives: 1, entry: 'free', roster_id: '' };
 async function showSetup() {
   cleanupLive(); S.stopTension();
   $('#hPin').classList.add('hidden'); $('#hCount').classList.add('hidden');
@@ -332,6 +344,13 @@ async function showSetup() {
         <div class="opt" id="optGrid"><button data-v="s">작게 (40칸)</button><button data-v="m">보통 (60칸)</button><button data-v="l">크게 (96칸)</button></div>
       </div>
       <label class="check"><input type="checkbox" id="warmupOn" ${setup.warmup ? 'checked' : ''}> 시작 전에 🧪 연습 문제 하나 넣기 (점수 없음)</label>
+      <label class="lbl">입장 방식</label>
+      <div class="opt" id="optEntry"><button data-v="free">이름 직접 쓰기</button><button data-v="roster">📋 반 명단에서 고르기</button></div>
+      <div id="rosterOpts" class="row" style="margin-top:8px;flex-wrap:wrap;gap:8px">
+        <select id="rosterSel" class="input" style="flex:1;min-width:200px;height:42px"></select>
+        <button class="btn small" id="rosterEdit">✎ 고치기</button><button class="btn small" id="rosterNew">+ 새 명단</button>
+        <p class="hint" style="width:100%;margin:2px 0 0">학생은 자기 이름을 눌러 들어와요. 장난 이름이 없고, 아직 안 들어온 사람이 바로 보여요.</p>
+      </div>
       <div id="teamWrap">
       <div id="teamToggle"><label class="lbl">개인전 / 팀전</label>
       <div class="opt" id="optTeam"><button data-v="0">개인전</button><button data-v="1">팀전</button></div></div>
@@ -381,6 +400,7 @@ async function showSetup() {
     $('#raceOpts').style.display = setup.mode === 'race' ? '' : 'none';
     $('#terrOpts').style.display = setup.mode === 'territory' ? '' : 'none';
     $('#survOpts').style.display = setup.mode === 'survival' ? '' : 'none';
+    $('#rosterOpts').style.display = setup.entry === 'roster' ? '' : 'none';
     $('#optTeam').querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.v === '1') === !!setup.team_mode));
     $('#teamOpts').style.display = setup.team_mode ? '' : 'none';
     QL.applyTheme({ name: setup.theme, accent: setup.accent }); setHeader();
@@ -392,6 +412,38 @@ async function showSetup() {
   $('#attackOn2').onchange = e => { setup.attack = e.target.checked; $('#attackOn').checked = setup.attack; afterChange(); };
   bindOpt('#optGrid', 'grid', v => v);
   bindOpt('#optLives', 'lives', v => +v);
+  bindOpt('#optEntry', 'entry', v => v);
+  let rosters = [];
+  const parseNames = t => String(t || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 190);
+  const drawRosters = () => {
+    $('#rosterSel').innerHTML = rosters.length ? rosters.map(r => `<option value="${r.id}" ${r.id === setup.roster_id ? 'selected' : ''}>${esc(r.title)} (${parseNames(r.names).length}명)</option>`).join('')
+      : '<option value="">저장된 명단이 없어요. + 새 명단을 눌러요</option>';
+    if (!rosters.find(r => r.id === setup.roster_id)) setup.roster_id = rosters[0] ? rosters[0].id : '';
+  };
+  const loadRosters = async () => { try { rosters = await rpc('admin_list_rosters', { p_pin: adminPin }) || []; } catch (_) { rosters = []; } drawRosters(); };
+  loadRosters();
+  $('#rosterSel').onchange = e => { setup.roster_id = e.target.value; afterChange(); };
+  let rsId = null;
+  const openRs = r => {
+    rsId = r ? r.id : null; $('#rsTitle').value = r ? r.title : ''; $('#rsNames').value = r ? r.names : '';
+    $('#rsDel').classList.toggle('hidden', !r); $('#rsNames').oninput(); $('#rosterDlg').classList.remove('hidden'); $('#rsTitle').focus();
+  };
+  $('#rsNames').oninput = () => { $('#rsCount').textContent = parseNames($('#rsNames').value).length + '명'; };
+  $('#rosterNew').onclick = () => openRs(null);
+  $('#rosterEdit').onclick = () => { const r = rosters.find(x => x.id === setup.roster_id); if (!r) return openRs(null); openRs(r); };
+  $('#rsNo').onclick = () => $('#rosterDlg').classList.add('hidden');
+  $('#rsSave').onclick = async () => {
+    const title = $('#rsTitle').value.trim(), names = parseNames($('#rsNames').value).join('\n');
+    if (!title) return toast('명단 이름을 넣어 주세요.');
+    if (!names) return toast('이름을 한 명 이상 넣어 주세요.');
+    try { setup.roster_id = await rpc('admin_save_roster', { p_pin: adminPin, p_id: rsId, p_title: title, p_names: names }); await loadRosters(); afterChange();
+      $('#rosterDlg').classList.add('hidden'); toast('명단을 저장했어요.'); } catch (e) { toast(errMsg(e)); }
+  };
+  $('#rsDel').onclick = async () => {
+    if (!rsId || !confirm('이 명단을 지울까요?')) return;
+    try { await rpc('admin_delete_roster', { p_pin: adminPin, p_id: rsId }); setup.roster_id = ''; await loadRosters(); afterChange(); $('#rosterDlg').classList.add('hidden'); toast('지웠어요.'); } catch (e) { toast(errMsg(e)); }
+  };
+  setup._roster = () => { const r = rosters.find(x => x.id === setup.roster_id); return r ? parseNames(r.names) : []; };
   $('#warmupOn').onchange = e => { setup.warmup = e.target.checked; afterChange(); };
   bindOpt('#optTeam', 'team_mode', v => v === '1' || v === true);
   bindOpt('#optTeamN', 'team_count', v => +v);
@@ -422,11 +474,13 @@ async function showSetup() {
   $('#logout').onclick = lockScreen;
   $('#create').onclick = async () => {
     if (!setup.set_id) return toast('퀴즈 세트를 골라 주세요.');
+    const roster = setup.entry === 'roster' ? setup._roster() : null;
+    if (setup.entry === 'roster' && !roster.length) return toast('반 명단을 골라 주세요. 없으면 + 새 명단을 눌러요.');
     $('#create').disabled = true;
     const settings = {
       team_mode: setup.team_mode, team_count: setup.team_count, team_pick: setup.team_pick,
       auto_reveal: setup.auto_reveal, max_players: 190,
-      mode: setup.mode || 'classic', attack: setup.attack !== false, warmup: !!setup.warmup, grid: setup.grid || 'm', lives: setup.lives || 1,
+      mode: setup.mode || 'classic', attack: setup.attack !== false, warmup: !!setup.warmup, grid: setup.grid || 'm', lives: setup.lives || 1, ...(roster ? { roster } : {}),
       theme: { name: setup.theme, org: setup.org || titleOf(setup.set_id), accent: setup.accent || null, logo: setup.logo || null, phone_view: setup.phone_view, short_url: setup.short_url || '' }
     };
     try {
@@ -612,7 +666,8 @@ function viewLobby(changed) {
       <div>
         <div class="count-big" id="cnt"></div>
         <div id="plist"></div>
-        <div class="hint" style="margin-top:14px">이름을 누르면 내보낼 수 있어요.</div>
+        <div id="missing"></div>
+        <div class="hint" style="margin-top:14px">이름을 누르면 내보낼 수 있어요.${(H.room.settings.roster || []).length ? ' 명단 학생이 기기를 바꿔 다시 들어오려면 먼저 내보내 주세요.' : ''}</div>
       </div></div>`;
     try { const qr = qrcode(0, 'M'); qr.addData(joinUrl()); qr.make(); $('#qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 0, scalable: true }); } catch (e) {}
     controls.innerHTML = `<button class="btn ghost" id="endRoom">방 닫기</button>
@@ -625,7 +680,14 @@ function viewLobby(changed) {
   if (H.players.length > lastPlayers) S.join();
   lastPlayers = H.players.length;
   $('#lockBtn').textContent = H.room.locked ? '🔒 입장 잠김 (풀기)' : '입장 잠그기';
-  $('#cnt').textContent = H.players.length ? `${H.players.length}명 들어왔어요` : '참가자를 기다리는 중…';
+  const roster = H.room.settings.roster || [];
+  $('#cnt').textContent = roster.length ? `${roster.length}명 중 ${H.players.length}명 들어왔어요` : H.players.length ? `${H.players.length}명 들어왔어요` : '참가자를 기다리는 중…';
+  if (roster.length) {
+    const inn = new Set(H.players.map(p => p.roster_no));
+    const miss = roster.map((l, i) => inn.has(i) ? null : l).filter(Boolean);
+    const mh = miss.length ? `<div class="missing"><div class="eyebrow">아직 안 들어온 사람 ${miss.length}명</div><div>${miss.map(l => `<span>${esc(l)}</span>`).join('')}</div></div>` : `<div class="missing ok">🎉 명단 모두 들어왔어요</div>`;
+    if ($('#missing').dataset.h !== mh) { $('#missing').innerHTML = mh; $('#missing').dataset.h = mh; }
+  }
   const chip = p => `<span class="p" data-id="${p.id}" title="눌러서 이름 바꾸기 또는 내보내기">${avatarOf(p, 34)}${esc(p.nickname)}</span>`;
   const sorted = [...H.players].reverse();
   let html;
