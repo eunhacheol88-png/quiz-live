@@ -319,7 +319,8 @@ async function showSetup() {
         : '<p class="muted">아직 퀴즈 세트가 없어요.</p>'}</div>
       <div class="row" style="margin-top:14px"><a class="btn small" href="editor.html" target="_blank" style="text-decoration:none">문제 만들기 / 파일 올리기</a>
         <button class="btn small" id="reloadSets">↻ 새로고침</button>
-        <a class="btn small" href="report.html" target="_blank" style="text-decoration:none">📊 지난 수업 보고서</a></div>
+        <a class="btn small" id="repLink" href="report.html" target="_blank" style="text-decoration:none">📊 지난 수업 보고서</a>
+        <a class="btn small" id="stageLink" href="stage.html" target="_blank" style="text-decoration:none" title="휴대폰 없이 강사 화면만으로 조별 진행">🎤 대면 모드</a></div>
     </div>
     <div class="card">
       <h2 class="head">진행 방식</h2>
@@ -454,6 +455,10 @@ async function showSetup() {
   $('#sets').onchange = e => { setup.set_id = e.target.value; setup.logo = logoOf(setup.set_id); drawLogo(); if (!setup.org_custom) { setup.org = titleOf(setup.set_id); $('#org').value = setup.org; } afterChange(); };
   $('#shortUrl').oninput = e => { setup.short_url = e.target.value; afterChange(); };
   $('#reloadSets').onclick = showSetup;
+  const stageHref = () => { $('#stageLink').href = 'stage.html' + (setup.set_id ? '?set=' + setup.set_id : ''); };
+  stageHref(); $('#sets').addEventListener('change', stageHref);
+  // 새 탭에서도 PIN을 다시 묻지 않게 이 창의 통행증을 이어 줘요
+  [$('#stageLink'), $('#repLink')].forEach(a => a && (a.onclick = e => { e.preventDefault(); window.open(a.href, '_blank'); }));
   $('#org').oninput = e => { setup.org = e.target.value; setup.org_custom = !!e.target.value && e.target.value !== titleOf(setup.set_id); afterChange(); };
   $('#accent').oninput = e => { setup.accent = e.target.value; afterChange(); };
   $('#accentReset').onclick = () => { setup.accent = ''; afterChange(); };
