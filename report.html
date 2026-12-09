@@ -86,7 +86,7 @@ const app = document.getElementById('app'), bar = document.getElementById('bar')
 const TOK_KEY = 'ql_admin_tok';
 let tok = localStorage.getItem(TOK_KEY) || sessionStorage.getItem(TOK_KEY) || '';
 let hideNames = false, REP = null;
-const MODE = { classic: '기본 퀴즈', treasure: '보물 쟁탈전', race: '레이스', territory: '영토 전쟁' };
+const MODE = { classic: '기본 퀴즈', treasure: '보물 쟁탈전', race: '레이스', territory: '영토 전쟁', survival: '생존전', relay: '팀 릴레이' };
 function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 1800); }
 const fmtDate = s => { const d = new Date(s); return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
@@ -159,7 +159,7 @@ function draw() {
   const hard = graded.filter(q => q.answered && pct(q.correct_n, q.answered) < 70).sort((a, b) => pct(a.correct_n, a.answered) - pct(b.correct_n, b.answered)).slice(0, 3);
   const team = D.team_mode;
   const teams = team ? Object.values(ps.reduce((m, p) => { if (p.team == null) return m; (m[p.team] = m[p.team] || { t: p.team, s: 0, n: 0 }); m[p.team].s += p.score; m[p.team].n++; return m; }, {}))
-    .map(x => ({ ...x, avg: Math.round(x.s / x.n), cells: D.territory && D.territory.counts ? (D.territory.counts[x.t] || 0) : null }))
+    .map(x => ({ ...x, avg: D.mode === 'relay' ? x.s : Math.round(x.s / x.n), cells: D.territory && D.territory.counts ? (D.territory.counts[x.t] || 0) : null }))
     .sort((a, b) => (b.cells ?? b.avg) - (a.cells ?? a.avg)) : [];
 
   app.innerHTML = `
@@ -177,13 +177,23 @@ function draw() {
     <h2>📝 문항별 결과</h2>
     ${qs.map(qCard).join('')}
     ${skipped.length ? `<p class="muted" style="font-weight:600">진행하지 않은 문항: ${skipped.map(q => 'Q' + (q.idx + 1)).join(', ')}</p>` : ''}
-    ${teams.length ? `<h2>👥 팀 결과</h2><table><tr><th>순위</th><th>팀</th><th class="r">인원</th><th class="r">${D.mode === 'territory' ? '땅' : '평균 점수'}</th></tr>
+    ${teams.length ? `<h2>👥 팀 결과</h2><table><tr><th>순위</th><th>팀</th><th class="r">인원</th><th class="r">${D.mode === 'territory' ? '땅' : D.mode === 'relay' ? '합계 점수' : '평균 점수'}</th></tr>
       ${teams.map((x, i) => `<tr><td>${i + 1}</td><td><b>${TEAM_NAMES[x.t] || '팀 ' + (x.t + 1)}</b></td><td class="r">${x.n}명</td><td class="r">${D.mode === 'territory' ? x.cells + '칸' : x.avg.toLocaleString() + '점'}</td></tr>`).join('')}</table>` : ''}
     ${attendHtml(D)}
+    ${qboxHtml(D)}
     <h2>🏆 개인 순위</h2>
     <table><tr><th>순위</th><th>이름</th>${team ? '<th>팀</th>' : ''}<th class="r">점수</th>${D.mode === 'treasure' ? '<th class="r">별</th>' : ''}<th class="r">맞힌 문제</th></tr>
       ${ps.map((p, i) => `<tr><td>${i + 1}</td><td>${esc(nm(p.nickname))}</td>${team ? `<td>${p.team != null ? TEAM_NAMES[p.team] : ''}</td>` : ''}<td class="r">${(p.score || 0).toLocaleString()}</td>${D.mode === 'treasure' ? `<td class="r">${p.stars || 0}</td>` : ''}<td class="r">${p.correct}개</td></tr>`).join('')}</table>
     <p class="muted" style="margin-top:18px;font-size:12px">정답률은 응답한 사람 기준이에요. 🧪 연습 문제와 점수를 끈 문제는 평균 정답률에서 빠져요.</p>`;
+}
+function qboxHtml(D) {
+  const L = D.qbox || []; if (!L.length) return '';
+  const later = L.filter(x => x.status === 'later'), rest = L.filter(x => x.status !== 'later' && x.status !== 'pending');
+  const row = x => `<div class="card" style="display:flex;gap:12px;align-items:flex-start;margin-bottom:8px"><div style="flex:1;font-weight:600;line-height:1.5">${esc(x.text)}</div>
+    <div class="muted" style="font-size:13px;white-space:nowrap">${x.likes ? '👍 ' + x.likes + '  ' : ''}${esc(nm(x.who || ''))}</div></div>`;
+  return `<h2>❓ 학생 질문</h2>
+    ${later.length ? `<p style="font-weight:800;margin:0 0 8px">⏭ 다음 시간에 답할 질문 ${later.length}개</p>${later.map(row).join('')}` : ''}
+    ${rest.length ? `<p class="muted" style="font-weight:700;margin:14px 0 8px">수업 중 나온 질문 ${rest.length}개</p>${rest.map(row).join('')}` : ''}`;
 }
 function attendHtml(D) {
   const ro = D.roster; if (!ro || !ro.length) return '';

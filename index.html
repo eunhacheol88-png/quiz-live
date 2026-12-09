@@ -318,20 +318,27 @@ let qbTimer = null, sqType = 'ox', sqCorrect = 0;
 function drawFabs() {
   const box = $('#fabs'); if (!box) return;
   const live = S && S.room.status !== 'ended';
-  const want = (live && S.room.qbox ? 'q' : '') + (live && S.room.squiz ? 's' : '');
+  const want = (live && S.room.qbox ? (S.room.qpause ? 'p' : 'q') : '') + (live && S.room.squiz ? 's' : '');
   if (box.dataset.w === want) return; box.dataset.w = want;
   document.body.classList.toggle('hasfab', !!want);
-  box.innerHTML = (want.includes('q') ? '<button class="fab" id="fabQ">❓ 질문</button>' : '') + (want.includes('s') ? '<button class="fab" id="fabS">✏️ 문제 내기</button>' : '');
+  box.innerHTML = (want.includes('q') ? '<button class="fab" id="fabQ">❓ 질문</button>' : want.includes('p') ? '<button class="fab" id="fabQ">❓ 질문 ⏸</button>' : '') + (want.includes('s') ? '<button class="fab" id="fabS">✏️ 문제 내기</button>' : '');
   const fq = document.getElementById('fabQ'); if (fq) fq.onclick = openQb;
   const fs = document.getElementById('fabS'); if (fs) fs.onclick = openSq;
-  if (!want.includes('q')) closeSheet('#qbSheet');
+  if (!want.includes('q') && !want.includes('p')) closeSheet('#qbSheet');
+  drawQbPause();
   if (!want.includes('s')) closeSheet('#sqSheet');
 }
 function closeSheet(id) { $(id).classList.add('hidden'); if (id === '#qbSheet') clearTimeout(qbTimer); }
 document.querySelectorAll('.sheet').forEach(sh => {
   sh.addEventListener('click', e => { if (e.target === sh || e.target.hasAttribute('data-close')) closeSheet('#' + sh.id); });
 });
-function openQb() { $('#qbSheet').classList.remove('hidden'); loadQb(); }
+function drawQbPause() {
+  const ps = !!(S && S.room.qpause);
+  $('#qbText').disabled = ps; $('#qbSend').disabled = ps;
+  $('#qbText').placeholder = ps ? '선생님이 질문 받기를 잠시 멈췄어요' : '궁금한 것을 적어 주세요 (200자까지)';
+  $('#qbSend').textContent = ps ? '⏸ 잠시 멈췄어요' : '질문 보내기';
+}
+function openQb() { $('#qbSheet').classList.remove('hidden'); drawQbPause(); loadQb(); }
 async function loadQb() {
   clearTimeout(qbTimer);
   if ($('#qbSheet').classList.contains('hidden') || !me) return;
@@ -341,7 +348,7 @@ async function loadQb() {
 function drawQbItems(list) {
   const box = $('#qbItems');
   box.innerHTML = list.length ? list.map(x => `<div class="qcard"><div class="t">${esc(x.text)}
-      ${x.status === 'pending' ? '<span class="st">⏳ 내 질문 | 선생님 확인 중</span>' : x.status === 'answered' ? '<span class="st">✔ 답변했어요</span>' : x.mine ? '<span class="st">내 질문</span>' : ''}</div>
+      ${x.status === 'pending' ? '<span class="st">⏳ 내 질문 | 선생님 확인 중</span>' : x.status === 'answered' ? '<span class="st">✔ 답변했어요</span>' : x.status === 'later' ? '<span class="st">⏭ 다음에 답해 줄게요</span>' : x.mine ? '<span class="st">내 질문</span>' : ''}</div>
       ${x.status !== 'pending' ? `<button class="like ${x.liked ? 'on' : ''}" data-id="${x.id}">👍 ${x.likes || ''}</button>` : ''}</div>`).join('')
     : '<div class="sub" style="text-align:center;padding:18px 0">아직 보이는 질문이 없어요. 첫 질문을 올려 볼까요?</div>';
   box.querySelectorAll('.like').forEach(b => b.onclick = async () => {
@@ -355,7 +362,7 @@ $('#qbSend').onclick = async () => {
   $('#qbSend').disabled = true;
   try { await rpc('ask_question', { p_player: me.player_id, p_secret: me.secret, p_text: t }); $('#qbText').value = ''; toast('보냈어요. 선생님이 확인하면 친구들에게 보여요'); loadQb(); }
   catch (e) { toast(errMsg(e)); }
-  $('#qbSend').disabled = false;
+  drawQbPause();
 };
 function openSq() { $('#sqSheet').classList.remove('hidden'); drawSqForm(); }
 function drawSqForm(keep) {
