@@ -9,6 +9,12 @@
   body { min-height: 100vh; }
   header.bar { position: sticky; top: 0; z-index: 20; display: flex; gap: 12px; align-items: center; padding: 12px 22px; background: #1d1d1f; color: #fff; }
   header.bar .sp { flex: 1; }
+  .setbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 14px 0 4px; }
+  .fchips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .fchips button { padding: 7px 13px; border-radius: 999px; border: 1px solid #d9d9e0; background: #fff; font-weight: 700; font-size: 14px; cursor: pointer; }
+  .fchips button.on { background: #1d1d1f; color: #fff; border-color: #1d1d1f; }
+  .fhead { margin: 18px 0 6px; font-weight: 800; font-size: 15px; color: #555; }
+  .fhead span { color: #999; font-weight: 700; margin-left: 4px; }
   header.bar a { color: #fff; }
   .wrap { max-width: 980px; margin: 0 auto; padding: 22px 18px 120px; }
   /* 왼쪽 문제 목록 (끌어서 순서 바꾸기) */
@@ -154,6 +160,7 @@ async function gate() {
 }
 
 /* ---------- 목록 ---------- */
+let listQ = '', listF = '*';
 async function showList() {
   $('#lockBtn').classList.remove('hidden');
   if (dirty && !confirm('저장하지 않은 내용이 사라져요. 목록으로 갈까요?')) return;
@@ -164,15 +171,9 @@ async function showList() {
   try { sets = await rpc('admin_list_sets', { p_pin: pin }); } catch (e) { toast(errMsg(e)); if (/bad_pin/.test(e.message)) { clearTok(); return gate(); } }
   app.innerHTML = `<div style="display:flex;align-items:center;gap:10px"><h1 class="head">내 퀴즈 세트</h1><span style="flex:1"></span>
     <button class="btn primary" id="newSet">+ 새 퀴즈 세트</button></div>
-    <div class="setlist">${sets.length ? sets.map(s => `<div class="setrow">
-      <div><div class="t">${esc(s.title)}</div><div class="m">${s.count}문항 | 고친 날 ${new Date(s.updated_at).toLocaleString('ko-KR')}</div></div>
-      <span class="sp"></span>
-      <button class="btn small" data-a="edit" data-id="${s.id}">편집</button>
-      <button class="btn small" data-a="dup" data-id="${s.id}">복제</button>
-      <button class="btn small" data-a="xls" data-id="${s.id}">엑셀로 내보내기</button>
-      <button class="btn small" data-a="exp" data-id="${s.id}" title="퀴즈 파일(.json)로 백업">파일 백업</button>
-      <button class="btn small" data-a="del" data-id="${s.id}" style="color:#c0392b">삭제</button></div>`).join('')
-      : '<p style="color:#777">아직 세트가 없어요. 새 퀴즈 세트를 만들어 보세요.</p>'}</div>
+    <div class="setbar"><input class="input" id="setQ" placeholder="🔍 세트 이름으로 찾기" value="${esc(listQ)}" style="flex:1;min-width:200px">
+      <div class="fchips" id="fchips"></div></div>
+    <div class="setlist" id="setlist"></div>
     <div class="dropzone" id="drop">📂 <b>퀴즈 파일을 여기에 끌어다 놓거나</b> <label class="btn small" style="cursor:pointer">파일 고르기<input type="file" id="fileIn" accept=".xlsx,.xls,.json,.csv,.tsv,.txt" multiple hidden></label>
       <button class="btn small" id="xlTpl">📄 엑셀 양식 받기</button><br>
       <span style="font-size:13px">엑셀(.xlsx), 퀴즈 파일(.json), CSV 파일을 올리면 퀴즈 세트가 자동으로 만들어져요. 파일 이름이 퀴즈 이름이 돼요.</span></div>
@@ -180,9 +181,43 @@ async function showList() {
       <button class="btn small" id="chPin">강사 PIN 바꾸기</button>
       <button class="btn small" id="logout">🔒 화면 잠그기</button></div>`;
   $('#newSet').onclick = () => openSet({ id: null, title: '새 퀴즈', questions: [blankQ('mc')] }, true);
-  app.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
+  const folders = [...new Set(sets.map(x => x.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
+  if (listF && listF !== '*' && listF !== '-' && !folders.includes(listF)) listF = '*';
+  const row = s => `<div class="setrow">
+      <div><div class="t">${esc(s.title)}</div><div class="m">${s.count}문항 | 고친 날 ${new Date(s.updated_at).toLocaleString('ko-KR')}${s.folder ? ` | 📁 ${esc(s.folder)}` : ''}</div></div>
+      <span class="sp"></span>
+      <button class="btn small" data-a="edit" data-id="${s.id}">편집</button>
+      <button class="btn small" data-a="fold" data-id="${s.id}" title="폴더 정하기">📁 폴더</button>
+      <button class="btn small" data-a="dup" data-id="${s.id}">복제</button>
+      <button class="btn small" data-a="xls" data-id="${s.id}">엑셀로 내보내기</button>
+      <button class="btn small" data-a="exp" data-id="${s.id}" title="퀴즈 파일(.json)로 백업">파일 백업</button>
+      <button class="btn small" data-a="del" data-id="${s.id}" style="color:#c0392b">삭제</button></div>`;
+  const renderList = () => {
+    $('#fchips').innerHTML = [['*', '전체'], ...folders.map(f => [f, '📁 ' + f]), ...(sets.some(x => !x.folder) && folders.length ? [['-', '폴더 없음']] : [])]
+      .map(([v, l]) => `<button data-f="${esc(v)}" class="${listF === v ? 'on' : ''}">${esc(l)}</button>`).join('');
+    $('#fchips').querySelectorAll('button').forEach(b => b.onclick = () => { listF = b.dataset.f; renderList(); });
+    const k = listQ.trim().toLowerCase();
+    const vis = sets.filter(x => (!k || x.title.toLowerCase().includes(k)) && (listF === '*' || (listF === '-' ? !x.folder : x.folder === listF)));
+    let html;
+    if (!sets.length) html = '<p style="color:#777">아직 세트가 없어요. 새 퀴즈 세트를 만들어 보세요.</p>';
+    else if (!vis.length) html = '<p style="color:#777">찾는 세트가 없어요.</p>';
+    else if (listF === '*' && !k && folders.length) {
+      html = folders.map(f => { const g = vis.filter(x => x.folder === f); return g.length ? `<div class="fhead">📁 ${esc(f)} <span>${g.length}</span></div>` + g.map(row).join('') : ''; }).join('')
+        + (vis.some(x => !x.folder) ? `<div class="fhead">폴더 없음 <span>${vis.filter(x => !x.folder).length}</span></div>` + vis.filter(x => !x.folder).map(row).join('') : '');
+    } else html = vis.map(row).join('');
+    $('#setlist').innerHTML = html;
+    bindRows();
+  };
+  $('#setQ').oninput = e => { listQ = e.target.value; renderList(); };
+  const bindRows = () => app.querySelectorAll('#setlist [data-a]').forEach(b => b.onclick = async () => {
     const id = b.dataset.id;
     try {
+      if (b.dataset.a === 'fold') {
+        const st = sets.find(x => x.id === id);
+        const v = prompt(`「${st.title}」을 넣을 폴더 이름을 적어 주세요.${folders.length ? '\n지금 있는 폴더: ' + folders.join(', ') : ''}\n비우면 폴더에서 빼요.`, st.folder || '');
+        if (v === null) return;
+        await rpc('admin_set_folder', { p_pin: pin, p_id: id, p_folder: v }); st.folder = v.trim() || null; toast(v.trim() ? `📁 ${v.trim()}에 넣었어요.` : '폴더에서 뺐어요.'); showList(); return;
+      }
       if (b.dataset.a === 'edit') openSet(await rpc('admin_get_set', { p_pin: pin, p_id: id }));
       if (b.dataset.a === 'exp') { await exportSet(id); return; }
       if (b.dataset.a === 'xls') { const st = await rpc('admin_get_set', { p_pin: pin, p_id: id }); xlDownload(st.title, st.questions.map(qToRow)); return; }
@@ -190,6 +225,7 @@ async function showList() {
       if (b.dataset.a === 'del') { if (!confirm('이 세트를 삭제할까요? 되돌릴 수 없어요.')) return; await rpc('admin_delete_set', { p_pin: pin, p_id: id }); toast('삭제했어요.'); showList(); }
     } catch (e) { toast(errMsg(e)); }
   });
+  renderList();
   $('#logout').onclick = lockScreen;
   const dz = $('#drop');
   dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
@@ -261,14 +297,55 @@ function draw() {
  document.body.classList.add('has-nav');
   app.innerHTML = `<aside class="qnav" id="qnav"></aside><input class="input" id="title" maxlength="100" value="${esc(cur.title)}" style="font-size:24px;font-weight:800" placeholder="퀴즈 세트 이름">
     <div id="qs"></div>
-    <div class="addrow">${Object.entries(TYPE_LABEL).map(([k, v]) => `<button data-add="${k}">+ ${v}</button>`).join('')}</div>
+    <div class="addrow">${Object.entries(TYPE_LABEL).map(([k, v]) => `<button data-add="${k}">+ ${v}</button>`).join('')}<button id="bankBtn" style="border-style:dashed">📥 다른 세트에서 가져오기</button></div>
     <p style="color:#888;font-size:14px;margin-top:14px">객관식과 O/X는 점수가 있어요. 투표, 척도, 워드클라우드, 자유 응답은 점수 없이 생각을 모아요.</p>`;
   $('#title').oninput = e => { cur.title = e.target.value; setDirty(true); };
   app.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
     cur.questions.push(blankQ(b.dataset.add)); setDirty(true); drawQs();
     setTimeout(() => { const all = app.querySelectorAll('.qcard'); all[all.length - 1].scrollIntoView({ behavior: 'smooth', block: 'center' }); all[all.length - 1].querySelector('textarea').focus(); }, 50);
   });
+  $('#bankBtn').onclick = openBank;
   drawQs();
+}
+// 문제 은행: 모든 세트에서 문제를 찾아 골라 넣어요(복사본이 들어가요)
+async function openBank() {
+  let d = document.getElementById('bankDlg');
+  if (!d) {
+    d = document.createElement('div'); d.id = 'bankDlg';
+    d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:99';
+    d.innerHTML = `<div style="background:#fff;color:#1d1d1f;border-radius:16px;padding:22px;width:min(760px,94vw);max-height:88vh;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;align-items:center;gap:10px"><h3 style="margin:0;font-size:20px">📥 다른 세트에서 문제 가져오기</h3><span style="flex:1"></span><button class="btn small" id="bkX">닫기</button></div>
+      <input class="input" id="bkQ" placeholder="문제 글, 보기, 세트 이름으로 찾기 (비우면 최근 문제)">
+      <div id="bkList" style="overflow:auto;display:grid;gap:6px;min-height:200px"></div>
+      <div style="display:flex;align-items:center;gap:10px"><span id="bkN" style="color:#666;font-weight:700"></span><span style="flex:1"></span><button class="btn primary" id="bkAdd">선택한 문제 넣기</button></div></div>`;
+    document.body.appendChild(d);
+  }
+  d.classList.remove('hidden'); d.style.display = 'flex';
+  const picked = new Map(); let found = [], tmr = null;
+  const close = () => { d.style.display = 'none'; };
+  const drawN = () => { $('#bkN').textContent = picked.size ? `${picked.size}문제 골랐어요` : ''; };
+  const search = async () => {
+    $('#bkList').innerHTML = '<p style="color:#888">찾는 중…</p>';
+    try { found = await rpc('admin_search_questions', { p_pin: pin, p_q: $('#bkQ').value }) || []; } catch (e) { $('#bkList').innerHTML = `<p style="color:#c0392b">${esc(errMsg(e))}</p>`; return; }
+    found = found.filter(x => !(cur.id && x.set_id === cur.id));
+    $('#bkList').innerHTML = found.length ? found.map((x, i) => { const q = x.q || {}; const key = x.set_id + ':' + x.idx;
+      return `<label style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid #e4e4ea;border-radius:12px;cursor:pointer">
+        <input type="checkbox" data-i="${i}" ${picked.has(key) ? 'checked' : ''} style="margin-top:4px">
+        <div style="min-width:0"><div style="font-weight:700">${esc(q.type === 'shout' ? (q.word || '') : (q.text || ''))}</div>
+        <div style="font-size:12px;color:#888;margin-top:2px">${esc(TYPE_LABEL[q.type] || q.type)} | ${x.folder ? '📁 ' + esc(x.folder) + ' | ' : ''}${esc(x.set_title)} Q${x.idx + 1}${(q.choices || []).length && q.type !== 'ox' ? ' | ' + q.choices.map(esc).join(' / ') : ''}</div></div></label>`; }).join('')
+      : '<p style="color:#888">찾는 문제가 없어요.</p>';
+    $('#bkList').querySelectorAll('input[type=checkbox]').forEach(cb => cb.onchange = () => {
+      const x = found[+cb.dataset.i], key = x.set_id + ':' + x.idx; cb.checked ? picked.set(key, x.q) : picked.delete(key); drawN();
+    });
+  };
+  $('#bkQ').value = ''; $('#bkQ').oninput = () => { clearTimeout(tmr); tmr = setTimeout(search, 300); };
+  $('#bkX').onclick = close; d.onclick = e => { if (e.target === d) close(); };
+  $('#bkAdd').onclick = () => {
+    if (!picked.size) return toast('넣을 문제를 골라 주세요.');
+    [...picked.values()].forEach(q => cur.questions.push(Object.assign(blankQ(q.type || 'mc'), JSON.parse(JSON.stringify(q)))));
+    setDirty(true); drawQs(); close(); toast(`${picked.size}문제를 맨 아래에 넣었어요. 저장을 눌러야 남아요.`);
+  };
+  drawN(); search(); $('#bkQ').focus();
 }
 function drawQs() {
   const box = $('#qs');

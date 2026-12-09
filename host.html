@@ -317,7 +317,7 @@ async function showSetup() {
     <div class="card">
       <h2 class="head">퀴즈 세트</h2>
       <div class="sets" id="sets">${sets.length ? sets.map(s => `<label><input type="radio" name="set" value="${s.id}" ${s.id === setup.set_id ? 'checked' : ''}>
-        <b>${esc(s.title)}</b><span class="cnt">${s.count}문항</span></label>`).join('')
+        <b>${esc(s.title)}</b>${s.folder ? `<span class="cnt" style="margin-left:6px">📁 ${esc(s.folder)}</span>` : ''}<span class="cnt">${s.count}문항</span></label>`).join('')
         : '<p class="muted">아직 퀴즈 세트가 없어요.</p>'}</div>
       <div class="row" style="margin-top:14px"><a class="btn small" href="editor.html" target="_blank" style="text-decoration:none">문제 만들기 / 파일 올리기</a>
         <button class="btn small" id="reloadSets">↻ 새로고침</button>
