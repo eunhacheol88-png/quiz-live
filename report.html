@@ -179,10 +179,21 @@ function draw() {
     ${skipped.length ? `<p class="muted" style="font-weight:600">진행하지 않은 문항: ${skipped.map(q => 'Q' + (q.idx + 1)).join(', ')}</p>` : ''}
     ${teams.length ? `<h2>👥 팀 결과</h2><table><tr><th>순위</th><th>팀</th><th class="r">인원</th><th class="r">${D.mode === 'territory' ? '땅' : '평균 점수'}</th></tr>
       ${teams.map((x, i) => `<tr><td>${i + 1}</td><td><b>${TEAM_NAMES[x.t] || '팀 ' + (x.t + 1)}</b></td><td class="r">${x.n}명</td><td class="r">${D.mode === 'territory' ? x.cells + '칸' : x.avg.toLocaleString() + '점'}</td></tr>`).join('')}</table>` : ''}
+    ${attendHtml(D)}
     <h2>🏆 개인 순위</h2>
     <table><tr><th>순위</th><th>이름</th>${team ? '<th>팀</th>' : ''}<th class="r">점수</th>${D.mode === 'treasure' ? '<th class="r">별</th>' : ''}<th class="r">맞힌 문제</th></tr>
       ${ps.map((p, i) => `<tr><td>${i + 1}</td><td>${esc(nm(p.nickname))}</td>${team ? `<td>${p.team != null ? TEAM_NAMES[p.team] : ''}</td>` : ''}<td class="r">${(p.score || 0).toLocaleString()}</td>${D.mode === 'treasure' ? `<td class="r">${p.stars || 0}</td>` : ''}<td class="r">${p.correct}개</td></tr>`).join('')}</table>
     <p class="muted" style="margin-top:18px;font-size:12px">정답률은 응답한 사람 기준이에요. 🧪 연습 문제와 점수를 끈 문제는 평균 정답률에서 빠져요.</p>`;
+}
+function attendHtml(D) {
+  const ro = D.roster; if (!ro || !ro.length) return '';
+  const pres = new Set(D.present || []);
+  const abs = ro.map((l, i) => pres.has(i) ? null : l).filter(Boolean);
+  const label = l => { const m = String(l).match(/^((?:\s*[0-9]+\s*[-.)번]?\s*)*)(.*)$/); return esc(m[1] + nm(m[2].trim())); };
+  return `<h2>📋 출석 (반 명단)</h2><div class="card"><div style="display:flex;gap:18px;flex-wrap:wrap;font-weight:700">
+      <span>명단 ${ro.length}명</span><span style="color:var(--good)">참여 ${ro.length - abs.length}명</span><span style="color:${abs.length ? 'var(--bad)' : 'var(--muted)'}">미참여 ${abs.length}명</span>
+      <span class="muted">참여율 ${pct(ro.length - abs.length, ro.length)}%</span></div>
+    ${abs.length ? `<div class="texts" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr))">${abs.map(l => `<div>${label(l)}</div>`).join('')}</div>` : '<div class="muted" style="margin-top:8px">모두 참여했어요 🎉</div>'}</div>`;
 }
 function wrongTop(q) {
   const c = (q.stats && q.stats.counts) || []; const corr = q.correct || [];
