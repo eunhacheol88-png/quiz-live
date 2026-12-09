@@ -115,6 +115,34 @@
   .sws button.on { box-shadow: 0 0 0 3px var(--accent); }
   header.top .av svg { width: 30px; height: 30px; }
   .look { font-family: var(--font-head); font-weight: var(--head-weight); font-size: 20px; color: var(--muted); text-align: center; margin: 4px 0 14px; }
+
+  body.hasfab main { padding-bottom: 130px; }
+  .fabs { position: fixed; right: 14px; bottom: 16px; display: flex; flex-direction: column; gap: 10px; z-index: 30; }
+  .fab { height: 48px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 800; font-size: 15px; box-shadow: 0 6px 18px rgba(0,0,0,.16); cursor: pointer; }
+  .fab b { display: inline-block; min-width: 18px; height: 18px; line-height: 18px; border-radius: 999px; background: #ff5c2a; color: #fff; font-size: 11px; margin-left: 6px; }
+  .sheet { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; }
+  .sheet.hidden { display: none; }
+  .sheetin { width: min(560px, 100vw); max-height: 88vh; overflow: auto; background: var(--bg); color: var(--ink); border-radius: 22px 22px 0 0; padding: 18px 18px 26px; animation: sheetup .28s ease-out both; }
+  @keyframes sheetup { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .sheethead { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .sheethead h3 { margin: 0; flex: 1; font-size: 20px; }
+  .xbtn { border: 0; background: var(--surface2); color: var(--ink); width: 36px; height: 36px; border-radius: 50%; font-size: 18px; cursor: pointer; }
+  .qcard { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; gap: 10px; align-items: flex-start; }
+  .qcard .t { flex: 1; font-size: 16px; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+  .qcard .st { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); font-weight: 700; }
+  .like { border: 1px solid var(--line); background: var(--surface2); color: var(--ink); border-radius: 999px; height: 34px; padding: 0 12px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+  .like.on { background: var(--accent); color: var(--accent-ink, #111); border-color: transparent; }
+  .seg { display: flex; gap: 6px; }
+  .seg button { flex: 1; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 800; cursor: pointer; }
+  .seg button.on { background: var(--ink); color: var(--bg); }
+  .chrow { display: flex; gap: 8px; align-items: center; }
+  .chrow .pick { width: 44px; height: 44px; flex: none; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); font-weight: 900; cursor: pointer; color: var(--ink); }
+  .chrow .pick.on { background: var(--good); border-color: var(--good); color: #fff; }
+  .flab { display: block; font-size: 14px; font-weight: 700; color: var(--muted); margin: 12px 0 6px; }
+  .relaybox { text-align: center; padding: 26px 18px; }
+  .relaybox .who { display: inline-block; margin: 10px 0; padding: 10px 20px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 22px; font-weight: 900; }
+  .myturn { text-align: center; font-weight: 900; font-size: 18px; color: var(--accent-ink, #111); background: var(--accent); border-radius: 12px; padding: 8px 12px; margin-bottom: 10px; animation: pop .4s both; }
+  .sqtag { font-size: 13px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: #ffe9a8; color: #5a4300; }
 </style>
 </head>
 <body>
@@ -126,6 +154,27 @@
   <span class="score" id="topScore">0점</span>
 </header>
 <main id="main"></main>
+<div class="fabs" id="fabs"></div>
+<div class="sheet hidden" id="qbSheet"><div class="sheetin">
+  <div class="sheethead"><h3>❓ 익명 질문</h3><button class="xbtn" data-close>✕</button></div>
+  <div class="sub" style="margin-bottom:10px">이름 없이 올라가요. 선생님이 확인한 질문만 친구들에게 보여요.</div>
+  <textarea class="input" id="qbText" maxlength="200" placeholder="궁금한 것을 적어 주세요 (200자까지)" style="min-height:84px"></textarea>
+  <button class="btn primary big" id="qbSend" style="margin-top:10px">질문 보내기</button>
+  <div class="flab">친구들 질문 (공감 많은 순)</div>
+  <div id="qbItems" style="display:grid;gap:8px"></div>
+</div></div>
+<div class="sheet hidden" id="sqSheet"><div class="sheetin">
+  <div class="sheethead"><h3>✏️ 문제 내기</h3><button class="xbtn" data-close>✕</button></div>
+  <div class="sub" style="margin-bottom:10px">선생님이 고르면 모두가 함께 풀어요. 큰 화면에는 「친구가 낸 문제」로만 나와요.</div>
+  <div class="seg" id="sqType"><button data-t="ox" class="on">⭕ OX</button><button data-t="mc">🔢 객관식</button></div>
+  <label class="flab">문제</label>
+  <textarea class="input" id="sqText" maxlength="150" placeholder="예: 저축은 돈을 모으는 거예요" style="min-height:70px"></textarea>
+  <label class="flab" id="sqChLab">정답 고르기</label>
+  <div id="sqChoices" style="display:grid;gap:8px"></div>
+  <label class="flab">해설 (선택)</label>
+  <input class="input" id="sqExp" maxlength="150" placeholder="왜 그게 정답인지 한 줄로">
+  <button class="btn primary big" id="sqSend" style="margin-top:14px">선생님께 보내기</button>
+</div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="shared.js"></script>
@@ -263,6 +312,86 @@ async function refresh() {
 function cleanup() { clearTimeout(pollTimer); clearInterval(tickTimer); if (channel) sb.removeChannel(channel); channel = null; }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && me) refresh(); });
 
+
+/* ---------------- 익명 질문함 / 문제 내기 ---------------- */
+let qbTimer = null, sqType = 'ox', sqCorrect = 0;
+function drawFabs() {
+  const box = $('#fabs'); if (!box) return;
+  const live = S && S.room.status !== 'ended';
+  const want = (live && S.room.qbox ? 'q' : '') + (live && S.room.squiz ? 's' : '');
+  if (box.dataset.w === want) return; box.dataset.w = want;
+  document.body.classList.toggle('hasfab', !!want);
+  box.innerHTML = (want.includes('q') ? '<button class="fab" id="fabQ">❓ 질문</button>' : '') + (want.includes('s') ? '<button class="fab" id="fabS">✏️ 문제 내기</button>' : '');
+  const fq = document.getElementById('fabQ'); if (fq) fq.onclick = openQb;
+  const fs = document.getElementById('fabS'); if (fs) fs.onclick = openSq;
+  if (!want.includes('q')) closeSheet('#qbSheet');
+  if (!want.includes('s')) closeSheet('#sqSheet');
+}
+function closeSheet(id) { $(id).classList.add('hidden'); if (id === '#qbSheet') clearTimeout(qbTimer); }
+document.querySelectorAll('.sheet').forEach(sh => {
+  sh.addEventListener('click', e => { if (e.target === sh || e.target.hasAttribute('data-close')) closeSheet('#' + sh.id); });
+});
+function openQb() { $('#qbSheet').classList.remove('hidden'); loadQb(); }
+async function loadQb() {
+  clearTimeout(qbTimer);
+  if ($('#qbSheet').classList.contains('hidden') || !me) return;
+  try { drawQbItems(await rpc('player_questions', { p_player: me.player_id, p_secret: me.secret }) || []); } catch (_) {}
+  qbTimer = setTimeout(loadQb, 5000);
+}
+function drawQbItems(list) {
+  const box = $('#qbItems');
+  box.innerHTML = list.length ? list.map(x => `<div class="qcard"><div class="t">${esc(x.text)}
+      ${x.status === 'pending' ? '<span class="st">⏳ 내 질문 | 선생님 확인 중</span>' : x.status === 'answered' ? '<span class="st">✔ 답변했어요</span>' : x.mine ? '<span class="st">내 질문</span>' : ''}</div>
+      ${x.status !== 'pending' ? `<button class="like ${x.liked ? 'on' : ''}" data-id="${x.id}">👍 ${x.likes || ''}</button>` : ''}</div>`).join('')
+    : '<div class="sub" style="text-align:center;padding:18px 0">아직 보이는 질문이 없어요. 첫 질문을 올려 볼까요?</div>';
+  box.querySelectorAll('.like').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try { await rpc('like_question', { p_player: me.player_id, p_secret: me.secret, p_qid: +b.dataset.id }); vibrate(20); } catch (e) { toast(errMsg(e)); }
+    loadQb();
+  });
+}
+$('#qbSend').onclick = async () => {
+  const t = $('#qbText').value.trim(); if (!t) return toast('질문을 적어 주세요.');
+  $('#qbSend').disabled = true;
+  try { await rpc('ask_question', { p_player: me.player_id, p_secret: me.secret, p_text: t }); $('#qbText').value = ''; toast('보냈어요. 선생님이 확인하면 친구들에게 보여요'); loadQb(); }
+  catch (e) { toast(errMsg(e)); }
+  $('#qbSend').disabled = false;
+};
+function openSq() { $('#sqSheet').classList.remove('hidden'); drawSqForm(); }
+function drawSqForm(keep) {
+  document.querySelectorAll('#sqType button').forEach(b => b.classList.toggle('on', b.dataset.t === sqType));
+  const old = keep ? [...document.querySelectorAll('#sqChoices input')].map(i => i.value) : [];
+  if (sqType === 'ox') {
+    if (sqCorrect > 1) sqCorrect = 0;
+    $('#sqChLab').textContent = '정답 고르기';
+    $('#sqChoices').innerHTML = `<div class="seg"><button data-c="0" class="${sqCorrect === 0 ? 'on' : ''}">⭕ 맞아요</button><button data-c="1" class="${sqCorrect === 1 ? 'on' : ''}">❌ 아니에요</button></div>`;
+    $('#sqChoices').querySelectorAll('button').forEach(b => b.onclick = () => { sqCorrect = +b.dataset.c; drawSqForm(); });
+  } else {
+    $('#sqChLab').textContent = '보기 (2~4개) | 왼쪽 동그라미를 눌러 정답 표시';
+    $('#sqChoices').innerHTML = [0, 1, 2, 3].map(i => `<div class="chrow"><button class="pick ${sqCorrect === i ? 'on' : ''}" data-c="${i}">${sqCorrect === i ? '✔' : i + 1}</button>
+      <input class="input" maxlength="60" placeholder="보기 ${i + 1}${i > 1 ? ' (선택)' : ''}" value="${esc(old[i] || '')}" style="flex:1"></div>`).join('');
+    $('#sqChoices').querySelectorAll('.pick').forEach(b => b.onclick = () => { sqCorrect = +b.dataset.c; drawSqForm(true); });
+  }
+}
+document.querySelectorAll('#sqType button').forEach(b => b.onclick = () => { sqType = b.dataset.t; sqCorrect = 0; drawSqForm(); });
+$('#sqSend').onclick = async () => {
+  const text = $('#sqText').value.trim(); if (!text) return toast('문제를 적어 주세요.');
+  let choices = [], correct = sqCorrect;
+  if (sqType === 'mc') {
+    const raw = [...document.querySelectorAll('#sqChoices input')].map(i => i.value.trim());
+    if (!raw[correct]) return toast('정답으로 고른 보기에 내용을 적어 주세요.');
+    choices = raw.filter(Boolean); correct = raw.slice(0, correct).filter(Boolean).length;
+    if (choices.length < 2) return toast('보기를 2개 이상 적어 주세요.');
+  }
+  $('#sqSend').disabled = true;
+  try {
+    await rpc('submit_student_quiz', { p_player: me.player_id, p_secret: me.secret, p_q: { type: sqType, text, choices, correct, explanation: $('#sqExp').value.trim() } });
+    $('#sqText').value = ''; $('#sqExp').value = ''; sqCorrect = 0; drawSqForm();
+    closeSheet('#sqSheet'); toast('선생님께 보냈어요! 뽑히면 다 같이 풀어요');
+  } catch (e) { toast(errMsg(e)); }
+  $('#sqSend').disabled = false;
+};
+
 /* ---------------- 화면 ---------------- */
 const view = () => ((S.room.theme || {}).phone_view) || 'full';
 function topbar() {
@@ -282,7 +411,7 @@ function topbar() {
 }
 function render() {
   QL.applyTheme(S.room.theme);
-  topbar();
+  topbar(); drawFabs();
   const st = S.room.status, idx = S.room.current_idx;
   const tr = S.treasure; const tkey = tr ? (tr.can_open ? 'o' : tr.pending ? 'p' : tr.done ? 'd' : '-') : '';
   const T = S.territory; const terrNow = S.room.mode === 'territory' && T && T.left > 0;
@@ -290,6 +419,7 @@ function render() {
   const chestNow = (S.room.mode === 'treasure' && tr && (tr.can_open || tr.pending)) || terrNow;
   if (viewKey === 'review' && st === 'ended') return;   // 복습 중에는 화면을 그대로 둬요
   if (key === viewKey && (st !== 'leaderboard' || chestNow)) return;
+  if (st === 'question' && !String(viewKey).startsWith('question:' + idx + ':')) { closeSheet('#qbSheet'); closeSheet('#sqSheet'); }
   viewKey = key;
   clearInterval(tickTimer);
   if (st === 'lobby') return viewWait();
@@ -377,8 +507,22 @@ function remainMs() {
 function elapsedMs() { return Math.max(0, Math.round(Date.now() + serverOffsetMs - new Date(S.room.q_started_at).getTime())); }
 const keyCls = (q, i) => q.type === 'ox' ? (i === 0 ? 'k1' : 'k0') : 'k' + (i % 6);
 const keyTxt = (q, i) => q.type === 'ox' ? (i === 0 ? 'O' : 'X') : SHAPES[i % 6];
+const relayWait = () => S.room.mode === 'relay' && S.relay && S.relay.turn && !S.relay.mine;
+const relayMine = () => S.room.mode === 'relay' && S.relay && S.relay.turn && S.relay.mine;
+function viewRelayWait() {
+  const r = S.relay, q = S.q || {};
+  const nextMe = r.n > 1 && r.next === S.me.nickname;
+  main.innerHTML = `<div class="center fadeup relaybox">
+    <div class="sub">Q${(q.idx || 0) + 1} / ${q.total || ''}${q.student ? '  <span class="sqtag">✏️ 친구가 낸 문제</span>' : ''}</div>
+    <div class="big-emoji pop">📣</div>
+    <div class="msg head">이번 주자는</div>
+    <div class="who">🏃 ${esc(r.runner || '')}</div>
+    <div class="sub">큰 화면을 보며 우리 팀 주자를 응원해요!</div>
+    ${nextMe ? '<div class="myturn" style="margin-top:18px">다음은 내 차례예요. 준비!</div>' : ''}</div>`;
+}
 function viewQuestion() {
   const q = S.q; if (!q) return viewWait();
+  if (relayWait()) return viewRelayWait();
   const v = view();
   const timed = q.time > 0;
   const showText = v === 'full';
@@ -403,7 +547,8 @@ function viewQuestion() {
   }
   const textless = ['wordcloud', 'open', 'scale'].includes(q.type);
   main.innerHTML = `
-    <div class="qhead"><span>Q${q.idx + 1} / ${q.total}${q.scored === false ? '  |  🧪 연습' : q.double ? '  |  점수 2배' : ''}</span>
+    ${relayMine() ? '<div class="myturn">🏃 내 차례예요! 팀을 위해 풀어 주세요</div>' : ''}
+    <div class="qhead"><span>Q${q.idx + 1} / ${q.total}${q.scored === false ? '  |  🧪 연습' : q.double ? '  |  점수 2배' : ''}${q.student ? '  <span class="sqtag">✏️ 친구가 낸 문제</span>' : ''}</span>
       ${timed ? `<span class="tnum" id="tnum"></span>` : ''}</div>
     ${timed ? `<div class="timer"><i id="tbar"></i></div>` : ''}
     ${showText || textless ? `<div class="qtext fadeup">${esc(q.text)}</div>${q.image && showText ? `<img class="qimg" src="${esc(q.image)}" alt="">` : ''}`
@@ -470,6 +615,13 @@ function viewReveal() {
   const a = S.answer;
   const corr = S.correct || [];
   const corrHtml = corr.map(i => `<span class="ans-card"><span class="key" style="background:var(--${keyCls(q, i)})">${keyTxt(q, i)}</span>${q.type === 'ox' ? '' : esc((q.choices || [])[i] || '')}</span>`).join(' ');
+  if (!a && relayWait()) {
+    main.innerHTML = `<div class="center fadeup"><div class="big-emoji">🏃</div>
+      <div class="msg head">${esc(S.relay.runner || '')}님이 뛰었어요</div>
+      <div class="sub">정답</div>${corrHtml}
+      ${S.relay.n > 1 && S.relay.next === S.me.nickname ? '<div class="myturn" style="margin-top:16px">다음 점수 문제는 내 차례예요!</div>' : '<div class="sub">큰 화면에서 팀 점수를 확인해요.</div>'}</div>`;
+    return;
+  }
   if (!a) {
     main.innerHTML = `<div class="center fadeup"><div class="big-emoji">⌛</div>
       <div class="msg head">이번 문제는 놓쳤어요</div>

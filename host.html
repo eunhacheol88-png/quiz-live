@@ -181,6 +181,37 @@
   .sv .sp .sk { position: absolute; right: -6px; bottom: -4px; font-size: 26px; }
   .sv .sp.hit { animation: shake .5s .3s both; }
   .sv .sp.rev { border-color: #ff8a3d; box-shadow: 0 0 0 3px rgba(255,138,61,.45), 0 0 24px rgba(255,138,61,.5); }
+
+  .nbadge { display: inline-block; min-width: 20px; height: 20px; line-height: 20px; padding: 0 6px; margin-left: 6px; border-radius: 999px; background: #ff5c2a; color: #fff; font-size: 12px; font-weight: 800; text-align: center; }
+  .nbadge.hidden { display: none; }
+  .panelbox { width: min(720px, 94vw); max-height: 86vh; display: flex; flex-direction: column; }
+  .phead { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+  .phead h3 { margin: 0; flex: 1; }
+  .check.sw { margin: 0; font-size: 14px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .tabs button { flex: 1; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: inherit; font-weight: 700; cursor: pointer; }
+  .tabs button.on { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+  .plist2 { overflow: auto; display: grid; gap: 8px; padding-right: 4px; }
+  .qitem { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 8px; animation: fadeup .3s both; }
+  .qitem .tx { font-size: 17px; font-weight: 600; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+  .qitem .meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+  .qitem .who { font-weight: 800; color: var(--ink); background: var(--surface2, rgba(0,0,0,.06)); padding: 2px 8px; border-radius: 6px; }
+  .qitem .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .qitem .acts .btn { height: 36px; font-size: 14px; padding: 0 12px; }
+  .qitem .chs { display: grid; gap: 4px; font-size: 14px; }
+  .qitem .chs span.ok { font-weight: 800; color: #1f9d55; }
+  .empty2 { text-align: center; color: var(--muted); padding: 34px 0; font-weight: 600; }
+  .qbig { position: fixed; inset: 0; z-index: 60; background: rgba(10,10,12,.82); display: flex; align-items: center; justify-content: center; }
+  .qbig.hidden { display: none; }
+  .qbigin { width: min(1100px, 90vw); background: var(--surface); color: var(--ink); border-radius: 24px; padding: 44px 52px; animation: pop .45s both; }
+  .qbigt { font-size: clamp(28px, 4.2vw, 56px); font-weight: 800; line-height: 1.35; margin: 14px 0 18px; word-break: keep-all; overflow-wrap: anywhere; }
+  .qbigl { color: var(--muted); font-weight: 700; font-size: 20px; }
+  .qbacts { display: flex; gap: 10px; justify-content: flex-end; margin-top: 26px; }
+  .sqbadge { font-size: 13px; font-weight: 800; padding: 4px 10px; border-radius: 999px; background: #ffe9a8; color: #5a4300; }
+  .relayrow { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 4px 0 6px; }
+  .relayrow .rchip { display: flex; align-items: center; gap: 8px; padding: 8px 14px 8px 10px; border-radius: 999px; background: var(--surface2, rgba(0,0,0,.06)); font-weight: 800; font-size: 18px; animation: pop .4s both; }
+  .relayrow .rchip i { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+  .relayrow .rchip small { font-weight: 600; color: var(--muted); font-size: 13px; }
   #revBanner { position: fixed; top: 88px; left: 0; right: 0; margin: 0 auto; width: fit-content; z-index: 25; background: linear-gradient(90deg, #ff5c2a, #ffb020); color: #1d1d1f; font-weight: 900; font-size: 20px; padding: 10px 24px; border-radius: 999px; box-shadow: 0 6px 24px rgba(255,92,42,.4); animation: pop .5s both; white-space: nowrap; }
   @keyframes shake { 0%,100% { transform: none; } 20% { transform: translateX(-6px) rotate(-3deg); } 40% { transform: translateX(6px) rotate(3deg); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
   .missing { margin-top: 16px; padding: 12px 14px; border-radius: 14px; border: 1px dashed var(--line); }
@@ -202,9 +233,24 @@
   <select class="trk" id="trackSel" title="문제 풀 때 나오는 음악"></select>
   <span class="vol"><button class="iconbtn" id="sndBtn" title="효과음 켜기/끄기"></button><input type="range" id="sndVol" min="0" max="1" step="0.05" title="소리 크기"></span>
   <button class="iconbtn" id="fsBtn" title="전체 화면">⛶ 전체 화면</button>
+  <button class="iconbtn hidden" id="qbBtn" title="학생 질문 보기">❓ 질문함<b class="nbadge hidden" id="qbN"></b></button>
+  <button class="iconbtn hidden" id="sqBtn" title="학생이 낸 문제 보기">✏️ 학생 문제<b class="nbadge hidden" id="sqN"></b></button>
   <button class="iconbtn hidden" id="screenLock" title="PIN 입력 화면으로 돌아가요. 진행 중인 퀴즈는 그대로 이어져요">🔒 잠그기</button>
   <button class="iconbtn hidden" id="quitBtn" title="퀴즈를 완전히 끝내고 첫 화면으로">■ 끝내기</button>
 </header>
+<div class="qmodal hidden" id="qbDlg"><div class="qbox panelbox">
+  <div class="phead"><h3>❓ 익명 질문함</h3><label class="check sw"><input type="checkbox" id="qbOnOff"> 질문 받기</label><button class="btn ghost small" id="qbClose">닫기</button></div>
+  <p class="hint" style="margin:0 0 10px">이름은 선생님 화면에만 보여요. 허용한 질문만 학생들에게 이름 없이 보여요.</p>
+  <div class="tabs"><button data-t="pending" class="on">확인 대기 <span id="qbPN"></span></button><button data-t="shown">보이는 질문 <span id="qbSN"></span></button><button data-t="answered">답변 완료 <span id="qbAN"></span></button></div>
+  <div class="plist2" id="qbList"></div>
+</div></div>
+<div class="qmodal hidden" id="sqDlg"><div class="qbox panelbox">
+  <div class="phead"><h3>✏️ 학생이 낸 문제</h3><label class="check sw"><input type="checkbox" id="sqOnOff"> 문제 받기</label><button class="btn ghost small" id="sqClose">닫기</button></div>
+  <p class="hint" style="margin:0 0 10px">낸 사람 이름은 선생님만 봐요. 허용하면 화면에는 「친구가 낸 문제」로 나와요.</p>
+  <div class="plist2" id="sqList"></div>
+</div></div>
+<div class="qbig hidden" id="qbBig"><div class="qbigin"><div class="eyebrow">익명 질문</div><div class="qbigt" id="qbBigT"></div><div class="qbigl" id="qbBigL"></div>
+  <div class="qbacts"><button class="btn" id="qbBigDone">✔ 답변 완료</button><button class="btn ghost" id="qbBigX">닫기</button></div></div></div>
 <div class="qmodal hidden" id="pmDlg"><div class="qbox">
   <h3>참가자</h3>
   <div style="display:flex;gap:14px;align-items:center;margin-bottom:16px"><span id="pmAv"></span>
@@ -327,7 +373,7 @@ async function showSetup() {
     <div class="card">
       <h2 class="head">진행 방식</h2>
       <label class="lbl">게임 모드</label>
-      <div class="opt" id="optMode"><button data-v="classic">기본 퀴즈</button><button data-v="treasure">💰 보물 쟁탈전</button><button data-v="race">🏁 레이스</button><button data-v="territory">🗺️ 영토 전쟁</button><button data-v="survival">🛡️ 생존전</button></div>
+      <div class="opt" id="optMode"><button data-v="classic">기본 퀴즈</button><button data-v="treasure">💰 보물 쟁탈전</button><button data-v="race">🏁 레이스</button><button data-v="territory">🗺️ 영토 전쟁</button><button data-v="survival">🛡️ 생존전</button><button data-v="relay">🏃 팀 릴레이</button></div>
       <div id="treasureOpts">
         <p class="hint">맞히면 보물 주머니 3개 중 하나를 골라 별을 모아요. 슬쩍(남의 별 25% 가져오기)과 자리바꿈(별을 통째로 바꾸기)이 나올 수 있어요. 순위는 별로 정해요.</p>
         <label class="check"><input type="checkbox" id="attackOn" ${setup.attack !== false ? 'checked' : ''}> 슬쩍과 자리바꿈 켜기 (끄면 별 얻기만 나와요)</label>
@@ -340,6 +386,9 @@ async function showSetup() {
         <label class="lbl">목숨</label>
         <div class="opt" id="optLives"><button data-v="1">❤️ 1개</button><button data-v="2">❤️ 2개</button><button data-v="3">❤️ 3개</button></div>
       </div>
+      <div id="relayOpts">
+        <p class="hint">팀전으로만 해요. 점수 문제(객관식.OX)마다 팀에서 한 명씩 차례로 나와 풀어요. 차례가 아닌 친구는 응원하고, 설문 문제는 모두 답해요. 팀 점수는 팀원 점수를 더해요.</p>
+      </div>
       <div id="terrOpts">
         <p class="hint">팀전으로만 해요. 맞힌 학생이 휴대폰 지도에서 땅 한 칸을 골라 팀 색으로 칠해요(2배 문제는 두 칸). 땅이 많은 팀이 이겨요.</p>
         <label class="check"><input type="checkbox" id="attackOn2" ${setup.attack !== false ? 'checked' : ''}> 빼앗기 켜기 (다른 팀 땅도 칠할 수 있어요. 방금 칠한 땅은 그 문제 동안 지켜져요)</label>
@@ -347,6 +396,9 @@ async function showSetup() {
         <div class="opt" id="optGrid"><button data-v="s">작게 (40칸)</button><button data-v="m">보통 (60칸)</button><button data-v="l">크게 (96칸)</button></div>
       </div>
       <label class="check"><input type="checkbox" id="warmupOn" ${setup.warmup ? 'checked' : ''}> 시작 전에 🧪 연습 문제 하나 넣기 (점수 없음)</label>
+      <label class="lbl">학생 참여</label>
+      <label class="check"><input type="checkbox" id="qboxOn" ${setup.qbox !== false ? 'checked' : ''}> ❓ 익명 질문함 (학생 화면에는 이름 없이, 강사가 허용한 질문만 보여요)</label>
+      <label class="check"><input type="checkbox" id="squizOn" ${setup.student_quiz ? 'checked' : ''}> ✏️ 학생이 문제 내기 (강사가 허용하면 다음 문제나 맨 끝에 들어가요)</label>
       <label class="lbl">입장 방식</label>
       <div class="opt" id="optEntry"><button data-v="free">이름 직접 쓰기</button><button data-v="roster">📋 반 명단에서 고르기</button></div>
       <div id="rosterOpts" class="row" style="margin-top:8px;flex-wrap:wrap;gap:8px">
@@ -362,7 +414,7 @@ async function showSetup() {
         <div class="opt" id="optTeamN">${[2, 3, 4, 5, 6].map(n => `<button data-v="${n}">${n}팀</button>`).join('')}</div>
         <label class="lbl">팀 나누기</label>
         <div class="opt" id="optPick"><button data-v="auto">자동으로 고르게</button><button data-v="choose">학생이 직접 고르기</button></div>
-        <p class="hint">팀 점수는 팀원 평균이라 인원이 달라도 공정해요.</p>
+        <p class="hint" id="teamHint">팀 점수는 팀원 평균이라 인원이 달라도 공정해요.</p>
       </div></div>
       <label class="lbl">학생 폰에 보일 내용</label>
       <div class="opt" id="optView">${Object.entries(QL.PHONE_VIEW).map(([k, v]) => `<button data-v="${k}">${v}</button>`).join('')}</div>
@@ -396,9 +448,10 @@ async function showSetup() {
   };
   const afterChange = () => {
     if (setup.mode === 'treasure') setup.team_mode = false;
-    if (setup.mode === 'territory') setup.team_mode = true;
+    if (setup.mode === 'territory' || setup.mode === 'relay') setup.team_mode = true;
     $('#teamWrap').style.display = setup.mode === 'treasure' ? 'none' : '';
-    $('#teamToggle').style.display = setup.mode === 'territory' ? 'none' : '';
+    $('#teamToggle').style.display = (setup.mode === 'territory' || setup.mode === 'relay') ? 'none' : '';
+    $('#relayOpts').style.display = setup.mode === 'relay' ? '' : 'none';
     $('#treasureOpts').style.display = setup.mode === 'treasure' ? '' : 'none';
     $('#raceOpts').style.display = setup.mode === 'race' ? '' : 'none';
     $('#terrOpts').style.display = setup.mode === 'territory' ? '' : 'none';
@@ -406,6 +459,7 @@ async function showSetup() {
     $('#rosterOpts').style.display = setup.entry === 'roster' ? '' : 'none';
     $('#optTeam').querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.v === '1') === !!setup.team_mode));
     $('#teamOpts').style.display = setup.team_mode ? '' : 'none';
+    $('#teamHint').textContent = setup.mode === 'relay' ? '릴레이는 팀원 점수를 더해요. 팀 인원을 비슷하게 맞춰 주세요(자동으로 고르게 추천).' : '팀 점수는 팀원 평균이라 인원이 달라도 공정해요.';
     QL.applyTheme({ name: setup.theme, accent: setup.accent }); setHeader();
     $('#themeDesc').textContent = QL.THEMES[setup.theme].desc;
     localStorage.setItem('ql_setup', JSON.stringify(setup));
@@ -414,6 +468,8 @@ async function showSetup() {
   $('#attackOn').onchange = e => { setup.attack = e.target.checked; $('#attackOn2').checked = setup.attack; afterChange(); };
   $('#attackOn2').onchange = e => { setup.attack = e.target.checked; $('#attackOn').checked = setup.attack; afterChange(); };
   bindOpt('#optGrid', 'grid', v => v);
+  $('#qboxOn').onchange = e => { setup.qbox = e.target.checked; afterChange(); };
+  $('#squizOn').onchange = e => { setup.student_quiz = e.target.checked; afterChange(); };
   bindOpt('#optLives', 'lives', v => +v);
   bindOpt('#optEntry', 'entry', v => v);
   let rosters = [];
@@ -487,7 +543,8 @@ async function showSetup() {
     const settings = {
       team_mode: setup.team_mode, team_count: setup.team_count, team_pick: setup.team_pick,
       auto_reveal: setup.auto_reveal, max_players: 190,
-      mode: setup.mode || 'classic', attack: setup.attack !== false, warmup: !!setup.warmup, grid: setup.grid || 'm', lives: setup.lives || 1, ...(roster ? { roster } : {}),
+      mode: setup.mode || 'classic', attack: setup.attack !== false, warmup: !!setup.warmup, grid: setup.grid || 'm', lives: setup.lives || 1,
+      qbox: setup.qbox !== false, student_quiz: !!setup.student_quiz, ...(roster ? { roster } : {}),
       theme: { name: setup.theme, org: setup.org || titleOf(setup.set_id), accent: setup.accent || null, logo: setup.logo || null, phone_view: setup.phone_view, short_url: setup.short_url || '' }
     };
     try {
@@ -511,6 +568,7 @@ const isTreasure = () => H && (H.room.settings.mode === 'treasure');
 const isRace = () => H && (H.room.settings.mode === 'race');
 const isTerr = () => H && (H.room.settings.mode === 'territory');
 const isSurv = () => H && (H.room.settings.mode === 'survival');
+const isRelay = () => H && (H.room.settings.mode === 'relay');
 const survOf = p => (H && H.survival && (H.survival.players || []).find(x => x.id === (p && p.id))) || { lives: 1, out: false };
 const lbLabel = () => isTreasure() ? '보물 순위' : isRace() ? '🏁 레이스 보기' : isTerr() ? '🗺️ 영토 지도' : isSurv() ? '🛡️ 생존자 보기' : '전체 순위';
 const posOf = p => { const r = H && H.race && (H.race.players || []).find(x => x.id === (p && p.id)); return r ? r.pos : 0; };
@@ -607,13 +665,113 @@ async function openBonus() {
   draw(); refresh();
 }
 
+
+/* ---------------- 질문함 / 학생 문제 ---------------- */
+let QB = [], SQ = [], qbTab = 'pending', qbTimer = null, qbBigId = null;
+function qbLive() { return !!(host && H && H.room.status !== 'ended'); }
+function drawQbBtns() {
+  const on = qbLive();
+  $('#qbBtn').classList.toggle('hidden', !on); $('#sqBtn').classList.toggle('hidden', !on);
+  const pq = QB.filter(x => x.status === 'pending').length, ps = SQ.filter(x => x.status === 'pending').length;
+  $('#qbN').textContent = pq; $('#qbN').classList.toggle('hidden', !pq);
+  $('#sqN').textContent = ps; $('#sqN').classList.toggle('hidden', !ps);
+}
+async function qbPoll() {
+  clearTimeout(qbTimer);
+  if (!qbLive() || locked) { drawQbBtns(); qbTimer = setTimeout(qbPoll, 4000); return; }
+  const st = H.room.settings;
+  try {
+    const [a, b] = await Promise.all([
+      st.qbox || QB.length ? rpc('host_questions', { p_token: host.token }) : Promise.resolve(QB),
+      st.student_quiz || SQ.length ? rpc('host_student_quiz', { p_token: host.token }) : Promise.resolve(SQ)]);
+    const newQ = (a || []).filter(x => x.status === 'pending' && !QB.find(y => y.id === x.id)).length;
+    const newS = (b || []).filter(x => x.status === 'pending' && !SQ.find(y => y.id === x.id)).length;
+    QB = a || []; SQ = b || [];
+    if (newQ || newS) { try { S.join(); } catch (_) {} }
+  } catch (_) {}
+  drawQbBtns(); drawQbList(); drawSqList();
+  qbTimer = setTimeout(qbPoll, 4000);
+}
+function drawQbList() {
+  if ($('#qbDlg').classList.contains('hidden')) return;
+  const cnt = s => QB.filter(x => x.status === s).length;
+  $('#qbPN').textContent = cnt('pending') || ''; $('#qbSN').textContent = cnt('shown') || ''; $('#qbAN').textContent = cnt('answered') || '';
+  $('#qbOnOff').checked = !!H.room.settings.qbox;
+  document.querySelectorAll('#qbDlg .tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === qbTab));
+  const list = QB.filter(x => x.status === qbTab);
+  if (qbTab === 'shown') list.sort((a, b) => b.likes - a.likes || b.id - a.id);
+  $('#qbList').innerHTML = list.length ? list.map(x => `<div class="qitem">
+      <div class="tx">${esc(x.text)}</div>
+      <div class="meta"><span class="who">${esc(x.who || '나간 학생')}</span>${x.likes ? `<span>👍 ${x.likes}</span>` : ''}<span style="flex:1"></span>
+        <span class="acts">${x.status === 'pending' ? `<button class="btn ghost" data-a="rejected" data-id="${x.id}">거절</button><button class="btn primary" data-a="shown" data-id="${x.id}">허용</button>`
+          : x.status === 'shown' ? `<button class="btn ghost" data-a="rejected" data-id="${x.id}">숨기기</button><button class="btn" data-a="big" data-id="${x.id}">크게 띄우기</button><button class="btn primary" data-a="answered" data-id="${x.id}">답변 완료</button>`
+          : `<button class="btn ghost" data-a="shown" data-id="${x.id}">다시 보이기</button>`}</span></div></div>`).join('')
+    : `<div class="empty2">${qbTab === 'pending' ? (H.room.settings.qbox ? '새 질문을 기다리는 중이에요' : '질문 받기가 꺼져 있어요. 위에서 켜 주세요') : qbTab === 'shown' ? '허용한 질문이 없어요' : '답변한 질문이 없어요'}</div>`;
+  $('#qbList').querySelectorAll('button[data-a]').forEach(b => b.onclick = async () => {
+    const id = +b.dataset.id, a = b.dataset.a;
+    if (a === 'big') return showBig(id);
+    try { QB = await rpc('host_question_set', { p_token: host.token, p_qid: id, p_status: a }) || []; ping(); drawQbList(); drawQbBtns(); } catch (e) { toast(errMsg(e)); }
+  });
+}
+function showBig(id) {
+  const x = QB.find(y => y.id === id); if (!x) return;
+  qbBigId = id; $('#qbBigT').textContent = x.text; $('#qbBigL').textContent = x.likes ? `👍 ${x.likes}명이 공감했어요` : '';
+  $('#qbDlg').classList.add('hidden'); $('#qbBig').classList.remove('hidden');
+}
+function drawSqList() {
+  if ($('#sqDlg').classList.contains('hidden')) return;
+  $('#sqOnOff').checked = !!H.room.settings.student_quiz;
+  const list = SQ;
+  $('#sqList').innerHTML = list.length ? list.map(x => { const q = x.q || {}; const corr = (q.correct || [])[0];
+    return `<div class="qitem" style="${x.status === 'added' ? 'opacity:.55' : ''}">
+      <div class="meta"><span class="who">${esc(x.who || '나간 학생')}</span><span>${q.type === 'ox' ? 'OX' : '객관식'}</span>${x.status === 'added' ? '<span>✔ 넣었어요</span>' : ''}</div>
+      <div class="tx">${esc(q.text)}</div>
+      <div class="chs">${(q.choices || []).map((c, i) => `<span class="${i === corr ? 'ok' : ''}">${i === corr ? '✔' : '-'} ${esc(c)}</span>`).join('')}</div>
+      ${q.explanation ? `<div class="meta">해설: ${esc(q.explanation)}</div>` : ''}
+      ${x.status === 'pending' ? `<div class="acts"><button class="btn ghost" data-w="reject" data-id="${x.id}">거절</button><button class="btn" data-w="end" data-id="${x.id}">맨 끝에 넣기</button><button class="btn primary" data-w="next" data-id="${x.id}">다음 문제로 넣기</button></div>` : ''}
+    </div>`; }).join('')
+    : `<div class="empty2">${H.room.settings.student_quiz ? '학생이 낸 문제를 기다리는 중이에요' : '문제 받기가 꺼져 있어요. 위에서 켜 주세요'}</div>`;
+  $('#sqList').querySelectorAll('button[data-w]').forEach(b => b.onclick = async () => {
+    try {
+      SQ = await rpc('host_add_student_quiz', { p_token: host.token, p_id: +b.dataset.id, p_where: b.dataset.w }) || [];
+      toast(b.dataset.w === 'reject' ? '거절했어요' : b.dataset.w === 'next' ? '다음 문제로 넣었어요' : '맨 끝에 넣었어요');
+      drawSqList(); drawQbBtns(); load();
+    } catch (e) { toast(errMsg(e)); }
+  });
+}
+function bindQb() {
+  $('#qbBtn').onclick = () => { $('#qbDlg').classList.remove('hidden'); drawQbList(); qbPoll(); };
+  $('#sqBtn').onclick = () => { $('#sqDlg').classList.remove('hidden'); drawSqList(); qbPoll(); };
+  $('#qbClose').onclick = () => $('#qbDlg').classList.add('hidden');
+  $('#sqClose').onclick = () => $('#sqDlg').classList.add('hidden');
+  document.querySelectorAll('#qbDlg .tabs button').forEach(b => b.onclick = () => { qbTab = b.dataset.t; drawQbList(); });
+  $('#qbOnOff').onchange = async e => { await act('settings', { qbox: e.target.checked }); toast(e.target.checked ? '질문을 받아요' : '질문 받기를 껐어요'); drawQbList(); qbPoll(); };
+  $('#sqOnOff').onchange = async e => { await act('settings', { student_quiz: e.target.checked }); toast(e.target.checked ? '학생 문제를 받아요' : '문제 받기를 껐어요'); drawSqList(); qbPoll(); };
+  $('#qbBigX').onclick = () => { $('#qbBig').classList.add('hidden'); $('#qbDlg').classList.remove('hidden'); drawQbList(); };
+  $('#qbBigDone').onclick = async () => {
+    try { QB = await rpc('host_question_set', { p_token: host.token, p_qid: qbBigId, p_status: 'answered' }) || []; ping(); } catch (e) { toast(errMsg(e)); }
+    $('#qbBig').classList.add('hidden'); $('#qbDlg').classList.remove('hidden'); drawQbList(); drawQbBtns();
+  };
+}
+bindQb();
+
+/* ---------------- 릴레이 차례 ---------------- */
+async function drawRelay() {
+  const el = document.getElementById('relayRow'); if (!el) return;
+  try {
+    const r = await rpc('host_relay', { p_token: host.token });
+    if (!r || !r.turn) { el.innerHTML = ''; return; }
+    el.innerHTML = '<span class="rchip" style="background:transparent;padding-left:0">🏃 이번 주자</span>' + (r.teams || []).map((t, i) => `<span class="rchip" style="animation-delay:${i * 0.08}s"><i style="background:${TEAM_COLORS[t.team]}"></i>${esc(t.runner)}<small>${esc(TEAM_NAMES[t.team])}</small></span>`).join('');
+  } catch (_) {}
+}
+
 /* ---------------- 실시간 진행 ---------------- */
-function cleanupLive() { clearTimeout(pollTimer); clearInterval(tickTimer); if (channel) sb.removeChannel(channel); channel = null; }
+function cleanupLive() { clearTimeout(qbTimer); ['#qbBtn', '#sqBtn'].forEach(x => $(x).classList.add('hidden')); ['#qbDlg', '#sqDlg', '#qbBig'].forEach(x => $(x).classList.add('hidden')); clearTimeout(pollTimer); clearInterval(tickTimer); if (channel) sb.removeChannel(channel); channel = null; }
 function startLive() {
   if (locked) return;
   cleanupLive(); $('#quitBtn').classList.remove('hidden');
   channel = sb.channel('room-' + host.room_id, { config: { broadcast: { self: false } } }).subscribe();
-  load();
+  load(); QB = []; SQ = []; qbPoll();
 }
 function ping() { if (channel) channel.send({ type: 'broadcast', event: 'state', payload: { t: Date.now() } }).catch(() => {}); }
 async function load() {
@@ -655,7 +813,7 @@ function render() {
   const changed = key !== viewKey; viewKey = key;
   if (changed && st !== 'question') { S.stopTension(); clearInterval(tickTimer); }
   if (changed && st !== 'reveal') clearTimeout(revTimer);
-  drawFeed(); drawRevival();
+  drawFeed(); drawRevival(); drawQbBtns();
   if (st === 'lobby') return viewLobby(changed);
   if (st === 'question') return curQ().type === 'shout' ? viewShout(changed) : viewQuestion(changed);
   if (st === 'reveal') return viewReveal(changed);
@@ -734,8 +892,9 @@ function viewQuestion(changed) {
     lastAnswered = 0;
     main.innerHTML = `<div class="qwrap">
       <div class="qhead"><span class="eyebrow">Q${idx + 1} / ${total}</span><span class="pill" style="font-size:13px;padding:4px 10px">${TYPE_LABEL[q.type] || ''}</span>
-        ${q.double ? '<span class="badge2x">점수 2배</span>' : ''}${scoreable(q) && H.room.scored === false ? '<span class="badge2x" style="background:var(--surface2);color:var(--ink)">🧪 연습</span>' : ''}</div>
+        ${q.double ? '<span class="badge2x">점수 2배</span>' : ''}${scoreable(q) && H.room.scored === false ? '<span class="badge2x" style="background:var(--surface2);color:var(--ink)">🧪 연습</span>' : ''}${q.by ? '<span class="sqbadge">✏️ 친구가 낸 문제</span>' : ''}</div>
       <div class="qtext fadeup">${esc(q.text)}</div>
+      ${isRelay() && isQuiz(q) && !(scoreable(q) && H.room.scored === false) ? '<div class="relayrow" id="relayRow"></div>' : ''}
       <div class="qmid">
         <div>${timed ? `<div class="ring" id="ring"><svg width="150" height="150"><circle cx="75" cy="75" r="66" stroke="var(--line)" stroke-width="10" fill="none"/>
             <circle id="arc" cx="75" cy="75" r="66" stroke="var(--accent)" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="414.7" stroke-dashoffset="0"/></svg>
@@ -750,6 +909,7 @@ function viewQuestion(changed) {
       ${scoreBtnHtml(q)}
       <button class="btn primary big" id="revealBtn">${survey ? '결과 보기' : '정답 공개'}</button>`;
     $('#revealBtn').onclick = () => act('reveal'); bindScoreBtn();
+    if (document.getElementById('relayRow')) drawRelay();
     if (timed) {
       const adj = async d => {
         await act('time', { delta: d }); (d > 0 ? S.plus : S.minus)();
@@ -904,12 +1064,12 @@ function teamRanking() {
   const val = isRace() ? posOf : (p => p.score);
   return Array.from({ length: n }, (_, t) => {
     const ps = H.players.filter(p => p.team === t);
-    const avg = isTerr() ? cellsOf(t) : ps.length ? Math.round(ps.reduce((a, p) => a + val(p), 0) / ps.length) : 0;
+    const avg = isTerr() ? cellsOf(t) : isRelay() ? ps.reduce((a, p) => a + p.score, 0) : ps.length ? Math.round(ps.reduce((a, p) => a + val(p), 0) / ps.length) : 0;
     return { t, avg, n: ps.length };
   }).filter(x => x.n).sort((a, b) => b.avg - a.avg);
 }
 const teamUnit = () => isTerr() ? '칸' : isRace() ? '칸(평균)' : '점';
-const teamHead = () => isTerr() ? '팀 순위 (땅)' : isRace() ? '팀 순위 (평균 위치)' : '팀 순위 (평균)';
+const teamHead = () => isTerr() ? '팀 순위 (땅)' : isRace() ? '팀 순위 (평균 위치)' : isRelay() ? '팀 순위 (합계)' : '팀 순위 (평균)';
 function viewLeaderboard(changed) {
   if (isRace()) return viewRace(changed);
   if (isTerr()) return viewTerritory(changed);
