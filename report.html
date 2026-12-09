@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>퀴즈 결과 보고서</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
+<style>
+  :root { --ink: #1c1b22; --muted: #6b6878; --line: #e7e4ee; --bg: #f6f4fa; --card: #fff; --accent: #46178f; --good: #1f9d6b; --bad: #d64545; --warn: #e08a00; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Pretendard Variable', 'Malgun Gothic', sans-serif; background: var(--bg); color: var(--ink); line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; }
+  .bar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 10px; padding: 12px 22px; background: #1d1b24; color: #fff; }
+  .bar b { font-size: 17px; } .bar .sp { flex: 1; }
+  .bar button, .bar a { background: rgba(255,255,255,.1); color: #fff; border: 1px solid rgba(255,255,255,.18); border-radius: 10px; padding: 7px 13px; font-size: 14px; font-weight: 700; cursor: pointer; text-decoration: none; }
+  .bar label { display: flex; gap: 6px; align-items: center; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 28px 22px 60px; }
+  h1 { font-size: 28px; letter-spacing: -.02em; }
+  .meta { color: var(--muted); font-weight: 600; margin-top: 4px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 22px 0; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; }
+  .kpi .l { color: var(--muted); font-size: 13px; font-weight: 700; }
+  .kpi .v { font-size: 28px; font-weight: 800; letter-spacing: -.02em; margin-top: 2px; }
+  .kpi .v small { font-size: 15px; color: var(--muted); font-weight: 700; margin-left: 2px; }
+  h2 { font-size: 19px; margin: 30px 0 12px; display: flex; align-items: center; gap: 8px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; margin-bottom: 12px; break-inside: avoid; }
+  .qh { display: flex; gap: 10px; align-items: flex-start; }
+  .qn { flex: none; width: 34px; height: 34px; border-radius: 10px; background: #efeaf8; color: var(--accent); display: grid; place-items: center; font-weight: 800; }
+  .qt { font-weight: 700; font-size: 16px; }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+  .tag { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 9px; background: #f1eff5; color: var(--muted); }
+  .tag.p { background: #fff3dc; color: #a86400; } .tag.d { background: #ffe7e7; color: var(--bad); }
+  .rate { margin-left: auto; text-align: right; flex: none; }
+  .rate b { font-size: 24px; font-weight: 800; } .rate div { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .rows { margin-top: 12px; display: grid; gap: 7px; }
+  .row { display: grid; grid-template-columns: minmax(120px, 38%) 1fr 70px; gap: 10px; align-items: center; font-size: 14px; }
+  .row .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .row .t.ok { color: var(--good); }
+  .track { height: 14px; border-radius: 999px; background: #f1eff5; overflow: hidden; }
+  .fill { height: 100%; border-radius: 999px; background: #c9c2d8; }
+  .fill.ok { background: var(--good); }
+  .row .n { text-align: right; color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .expl { margin-top: 10px; font-size: 13px; color: var(--muted); background: #faf9fc; border-radius: 10px; padding: 8px 12px; }
+  .words { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
+  .words span { font-weight: 800; color: var(--accent); }
+  .texts { margin-top: 12px; display: grid; gap: 6px; }
+  .texts div { background: #faf9fc; border-radius: 10px; padding: 8px 12px; font-size: 14px; }
+  .texts div small { color: var(--muted); font-weight: 700; margin-right: 8px; }
+  .hard { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .hard .card { margin: 0; border-color: #f3d2d2; }
+  .hard .pct { font-size: 26px; font-weight: 800; color: var(--bad); }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  th, td { padding: 9px 14px; text-align: left; font-size: 14px; border-bottom: 1px solid var(--line); }
+  th { background: #faf9fc; color: var(--muted); font-size: 13px; }
+  td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
+  .list tr { cursor: pointer; } .list tr:hover td { background: #faf8fd; }
+  .del { background: none; border: 1px solid var(--line); border-radius: 8px; padding: 3px 9px; color: var(--muted); cursor: pointer; font-size: 13px; }
+  .gate { max-width: 380px; margin: 14vh auto; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 28px; }
+  .gate input { width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; font-size: 18px; margin: 14px 0 10px; letter-spacing: .2em; }
+  .btn { background: var(--accent); color: #fff; border: 0; border-radius: 12px; padding: 12px 18px; font-weight: 800; cursor: pointer; width: 100%; }
+  .muted { color: var(--muted); }
+  .empty { text-align: center; color: var(--muted); padding: 40px; font-weight: 600; }
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #1d1b24; color: #fff; padding: 10px 18px; border-radius: 10px; opacity: 0; transition: .2s; pointer-events: none; }
+  #toast.on { opacity: 1; }
+  @media (max-width: 760px) { .kpis { grid-template-columns: repeat(2, 1fr); } .hard { grid-template-columns: 1fr; } }
+  @media print {
+    @page { size: A4; margin: 14mm; }
+    body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .bar, .noprint { display: none !important; }
+    .wrap { padding: 0; max-width: none; }
+    .card, .kpi, table { border-color: #ddd; }
+    h2 { break-after: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="bar noprint" id="bar"><b>📊 퀴즈 결과 보고서</b><span class="sp"></span></div>
+<div class="wrap" id="app"></div>
+<div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="shared.js"></script>
+<script>
+const { rpc, esc, errMsg, TEAM_NAMES, TYPE_LABEL, SCALE_LABELS } = QL;
+const app = document.getElementById('app'), bar = document.getElementById('bar');
+const TOK_KEY = 'ql_admin_tok';
+let tok = localStorage.getItem(TOK_KEY) || sessionStorage.getItem(TOK_KEY) || '';
+let hideNames = false, REP = null;
+const MODE = { classic: '기본 퀴즈', treasure: '보물 쟁탈전', race: '레이스', territory: '영토 전쟁' };
+function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 1800); }
+const fmtDate = s => { const d = new Date(s); return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+const nm = s => { s = String(s || ''); if (!hideNames) return s; return s.length <= 1 ? '*' : s[0] + '*'.repeat(Math.max(1, s.length - 2)) + (s.length > 2 ? s[s.length - 1] : ''); };
+const keyTxt = (q, i) => q.type === 'ox' ? ['O', 'X'][i] : (i + 1) + '번';
+
+function gate(msg) {
+  bar.innerHTML = '<b>📊 퀴즈 결과 보고서</b><span class="sp"></span>';
+  app.innerHTML = `<form class="gate" id="g"><h1 style="font-size:22px">강사 PIN</h1><p class="muted" style="margin-top:4px">결과 보고서는 강사만 볼 수 있어요.</p>
+    <input type="password" id="p" autocomplete="current-password" inputmode="numeric" autofocus>${msg ? `<p style="color:var(--bad);font-weight:700;margin-bottom:8px">${esc(msg)}</p>` : ''}<button class="btn">들어가기</button></form>`;
+  document.getElementById('g').onsubmit = async e => {
+    e.preventDefault();
+    try {
+      const t = await rpc('admin_login', { p_pin: document.getElementById('p').value.trim() });
+      if (!t) return gate('PIN이 맞지 않아요.');
+      tok = t; sessionStorage.setItem(TOK_KEY, t); route();
+    } catch (err) { gate(errMsg(err)); }
+  };
+}
+async function call(name, args) {
+  try { return await rpc(name, Object.assign({ p_pin: tok }, args || {})); }
+  catch (e) { if (/bad_pin/.test(e.message || '')) { tok = ''; try { sessionStorage.removeItem(TOK_KEY); localStorage.removeItem(TOK_KEY); } catch (_) {} gate(); return null; } throw e; }
+}
+function route() {
+  if (!tok) return gate();
+  const id = new URLSearchParams(location.search).get('id');
+  return id ? showReport(id) : showList();
+}
+
+/* ---------- 목록 ---------- */
+async function showList() {
+  bar.innerHTML = '<b>📊 지난 수업 결과 보고서</b><span class="sp"></span><a href="host.html">강사 화면</a>';
+  app.innerHTML = '<div class="empty">불러오는 중…</div>';
+  let list; try { list = await call('admin_list_reports'); } catch (e) { app.innerHTML = `<div class="empty">${esc(errMsg(e))}</div>`; return; }
+  if (!list) return;
+  app.innerHTML = `<h1>지난 수업 결과 보고서</h1><p class="meta">수업이 끝나면 자동으로 저장돼요. 1년 동안 보관해요.</p>
+    ${list.length ? `<table class="list" style="margin-top:18px"><tr><th>날짜</th><th>수업</th><th>방식</th><th class="r">참여</th><th class="r">문항</th><th></th></tr>
+    ${list.map(r => `<tr data-id="${r.id}"><td>${fmtDate(r.played_at)}</td><td><b>${esc(r.org || r.title)}</b>${r.org && r.org !== r.title ? `<div class="muted" style="font-size:12px">${esc(r.title)}</div>` : ''}</td>
+      <td>${MODE[r.mode] || '기본 퀴즈'}</td><td class="r">${r.n_players}명</td><td class="r">${r.n_q}</td><td class="r"><button class="del" data-del="${r.id}">지우기</button></td></tr>`).join('')}</table>`
+      : '<div class="empty">아직 저장된 보고서가 없어요.</div>'}`;
+  app.querySelectorAll('tr[data-id]').forEach(tr => tr.onclick = e => { if (e.target.dataset.del) return; location.search = '?id=' + tr.dataset.id; });
+  app.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    if (!confirm('이 보고서를 지울까요? 지우면 되돌릴 수 없어요.')) return;
+    try { await call('admin_delete_report', { p_id: b.dataset.del }); toast('지웠어요'); showList(); } catch (e) { toast(errMsg(e)); }
+  });
+}
+
+/* ---------- 보고서 ---------- */
+async function showReport(id) {
+  app.innerHTML = '<div class="empty">불러오는 중…</div>';
+  let r; try { r = await call('admin_get_report', { p_id: id }); } catch (e) { app.innerHTML = `<div class="empty">${esc(errMsg(e))}</div>`; return; }
+  if (r === null && !tok) return;
+  if (!r) { app.innerHTML = '<div class="empty">보고서를 찾을 수 없어요.</div>'; return; }
+  REP = r;
+  bar.innerHTML = `<b>📊 결과 보고서</b><span class="sp"></span>
+    <label><input type="checkbox" id="hide" ${hideNames ? 'checked' : ''}> 이름 가리기</label>
+    <button id="csv">엑셀(CSV)</button><button id="print">인쇄 / PDF</button><a href="report.html">목록</a>`;
+  document.getElementById('hide').onchange = e => { hideNames = e.target.checked; draw(); };
+  document.getElementById('print').onclick = () => window.print();
+  document.getElementById('csv').onclick = csv;
+  draw();
+}
+function draw() {
+  const r = REP, D = r.data, all = D.questions || [], ps = D.players || [];
+  const played = q => q.type === 'shout' ? (q.stats && q.stats.bonus_n) > 0 : q.answered > 0;
+  const qs = all.filter(played), skipped = all.filter(q => !played(q));
+  const graded = qs.filter(q => (q.type === 'mc' || q.type === 'ox') && q.scored);
+  const avgRate = graded.length ? Math.round(graded.reduce((a, q) => a + pct(q.correct_n, q.answered), 0) / graded.length) : null;
+  const joinRate = qs.length && ps.length ? Math.round(qs.filter(q => q.type !== 'shout').reduce((a, q) => a + pct(q.answered, ps.length), 0) / Math.max(1, qs.filter(q => q.type !== 'shout').length)) : 0;
+  const hard = graded.filter(q => q.answered && pct(q.correct_n, q.answered) < 70).sort((a, b) => pct(a.correct_n, a.answered) - pct(b.correct_n, b.answered)).slice(0, 3);
+  const team = D.team_mode;
+  const teams = team ? Object.values(ps.reduce((m, p) => { if (p.team == null) return m; (m[p.team] = m[p.team] || { t: p.team, s: 0, n: 0 }); m[p.team].s += p.score; m[p.team].n++; return m; }, {}))
+    .map(x => ({ ...x, avg: Math.round(x.s / x.n), cells: D.territory && D.territory.counts ? (D.territory.counts[x.t] || 0) : null }))
+    .sort((a, b) => (b.cells ?? b.avg) - (a.cells ?? a.avg)) : [];
+
+  app.innerHTML = `
+    <h1>${esc(D.org || r.title)}</h1>
+    <p class="meta">${fmtDate(r.played_at)}  |  퀴즈 「${esc(r.title)}」  |  ${MODE[D.mode] || '기본 퀴즈'}${team ? '  |  팀전' : ''}</p>
+    <div class="kpis">
+      <div class="kpi"><div class="l">참여 인원</div><div class="v">${ps.length}<small>명</small></div></div>
+      <div class="kpi"><div class="l">평균 정답률 (점수 문제)</div><div class="v">${avgRate == null ? '-' : avgRate}<small>${avgRate == null ? '' : '%'}</small></div></div>
+      <div class="kpi"><div class="l">평균 응답률</div><div class="v">${joinRate}<small>%</small></div></div>
+      <div class="kpi"><div class="l">진행한 문항</div><div class="v">${qs.length}<small>/ ${all.length}개</small></div></div>
+    </div>
+    ${hard.length ? `<h2>🔎 어려웠던 문제</h2><div class="hard">${hard.map(q => `<div class="card"><div class="pct">${pct(q.correct_n, q.answered)}%</div>
+      <div class="muted" style="font-size:12px;font-weight:700">Q${q.idx + 1} 정답률</div><div style="font-weight:700;margin-top:4px">${esc(q.text)}</div>
+      ${wrongTop(q)}</div>`).join('')}</div>` : ''}
+    <h2>📝 문항별 결과</h2>
+    ${qs.map(qCard).join('')}
+    ${skipped.length ? `<p class="muted" style="font-weight:600">진행하지 않은 문항: ${skipped.map(q => 'Q' + (q.idx + 1)).join(', ')}</p>` : ''}
+    ${teams.length ? `<h2>👥 팀 결과</h2><table><tr><th>순위</th><th>팀</th><th class="r">인원</th><th class="r">${D.mode === 'territory' ? '땅' : '평균 점수'}</th></tr>
+      ${teams.map((x, i) => `<tr><td>${i + 1}</td><td><b>${TEAM_NAMES[x.t] || '팀 ' + (x.t + 1)}</b></td><td class="r">${x.n}명</td><td class="r">${D.mode === 'territory' ? x.cells + '칸' : x.avg.toLocaleString() + '점'}</td></tr>`).join('')}</table>` : ''}
+    <h2>🏆 개인 순위</h2>
+    <table><tr><th>순위</th><th>이름</th>${team ? '<th>팀</th>' : ''}<th class="r">점수</th>${D.mode === 'treasure' ? '<th class="r">별</th>' : ''}<th class="r">맞힌 문제</th></tr>
+      ${ps.map((p, i) => `<tr><td>${i + 1}</td><td>${esc(nm(p.nickname))}</td>${team ? `<td>${p.team != null ? TEAM_NAMES[p.team] : ''}</td>` : ''}<td class="r">${(p.score || 0).toLocaleString()}</td>${D.mode === 'treasure' ? `<td class="r">${p.stars || 0}</td>` : ''}<td class="r">${p.correct}개</td></tr>`).join('')}</table>
+    <p class="muted" style="margin-top:18px;font-size:12px">정답률은 응답한 사람 기준이에요. 🧪 연습 문제와 점수를 끈 문제는 평균 정답률에서 빠져요.</p>`;
+}
+function wrongTop(q) {
+  const c = (q.stats && q.stats.counts) || []; const corr = q.correct || [];
+  let best = -1, n = 0; c.forEach((v, i) => { if (!corr.includes(i) && v > n) { n = v; best = i; } });
+  return best >= 0 ? `<div class="muted" style="font-size:13px;margin-top:6px">가장 많이 고른 오답: <b style="color:var(--ink)">${keyTxt(q, best)}${q.type === 'ox' ? '' : ' ' + esc(q.choices[best] || '')}</b> (${n}명)</div>` : '';
+}
+function qCard(q) {
+  const st = q.stats || {}; const corr = q.correct || [];
+  const graded = q.type === 'mc' || q.type === 'ox';
+  const rate = graded && q.answered ? pct(q.correct_n, q.answered) : null;
+  const tags = [`<span class="tag">${TYPE_LABEL[q.type] || q.type}</span>`];
+  if (!q.scored && graded) tags.push('<span class="tag p">🧪 연습</span>');
+  if (q.score === 'double') tags.push('<span class="tag">2배</span>');
+  if (rate != null && rate < 50) tags.push('<span class="tag d">정답률 낮음</span>');
+  if (q.type !== 'shout') tags.push(`<span class="tag">응답 ${q.answered}명</span>`);
+  if (graded && q.avg_ms) tags.push(`<span class="tag">정답자 평균 ${(q.avg_ms / 1000).toFixed(1)}초</span>`);
+  let body = '';
+  if (q.type === 'mc' || q.type === 'ox' || q.type === 'poll') {
+    const counts = st.counts || []; const tot = q.answered || 0;
+    const labels = q.type === 'ox' ? ['O', 'X'] : q.choices;
+    body = `<div class="rows">${labels.map((c, i) => { const ok = graded && corr.includes(i);
+      return `<div class="row"><div class="t ${ok ? 'ok' : ''}">${ok ? '✓ ' : ''}${q.type === 'ox' ? c : keyTxt(q, i) + '  ' + esc(c)}</div>
+        <div class="track"><div class="fill ${ok ? 'ok' : ''}" style="width:${pct(counts[i] || 0, tot)}%"></div></div><div class="n">${counts[i] || 0}명 ${pct(counts[i] || 0, tot)}%</div></div>`; }).join('')}</div>`;
+  } else if (q.type === 'scale') {
+    const counts = st.counts || []; const tot = counts.reduce((a, b) => a + b, 0);
+    body = `<div class="rows">${counts.map((v, i) => `<div class="row"><div class="t">${i + 1}  ${SCALE_LABELS[i]}</div><div class="track"><div class="fill" style="width:${pct(v, tot)}%;background:var(--accent);opacity:${.35 + i * .15}"></div></div><div class="n">${v}명</div></div>`).join('')}</div>
+      <div class="muted" style="margin-top:8px;font-weight:700">평균 ${st.avg != null ? st.avg : '-'} / 5</div>`;
+  } else if (q.type === 'wordcloud') {
+    const m = {}; (st.texts || []).forEach(t => { const w = (t.text || '').trim(); if (w) m[w] = (m[w] || 0) + 1; });
+    const items = Object.entries(m).sort((a, b) => b[1] - a[1]); const max = items.length ? items[0][1] : 1;
+    body = items.length ? `<div class="words">${items.map(([w, n]) => `<span style="font-size:${13 + Math.round(n / max * 16)}px">${esc(w)}${n > 1 ? `<small class="muted" style="font-size:11px"> ${n}</small>` : ''}</span>`).join('')}</div>` : '<div class="muted" style="margin-top:8px">응답 없음</div>';
+  } else if (q.type === 'open') {
+    const ts = st.texts || [];
+    body = ts.length ? `<div class="texts">${ts.map(t => `<div><small>${esc(nm(t.nick))}</small>${esc(t.text)}</div>`).join('')}</div>` : '<div class="muted" style="margin-top:8px">응답 없음</div>';
+  } else if (q.type === 'shout') {
+    body = `<div class="muted" style="margin-top:8px">외치기 「${esc(q.word || '')}」  |  강사 점수를 받은 사람 ${st.bonus_n || 0}명</div>`;
+  }
+  return `<div class="card"><div class="qh"><div class="qn">${q.idx + 1}</div><div style="flex:1;min-width:0"><div class="qt">${esc(q.type === 'shout' ? (q.text || '외치기') : q.text)}</div><div class="tags">${tags.join('')}</div></div>
+    ${rate != null ? `<div class="rate"><b style="color:${rate < 50 ? 'var(--bad)' : rate < 75 ? 'var(--warn)' : 'var(--good)'}">${rate}%</b><div>정답률</div></div>` : ''}</div>
+    ${body}${q.explanation ? `<div class="expl">💡 ${esc(q.explanation)}</div>` : ''}</div>`;
+}
+function csv() {
+  const D = REP.data, qs = D.questions || [], ps = D.players || [];
+  const rows = [['수업', D.org || REP.title], ['날짜', fmtDate(REP.played_at)], ['참여 인원', ps.length], [],
+    ['문항', '유형', '문제', '응답 수', '정답 수', '정답률(%)', '정답자 평균 시간(초)', '연습 여부']];
+  qs.forEach(q => { const g = q.type === 'mc' || q.type === 'ox';
+    rows.push(['Q' + (q.idx + 1), TYPE_LABEL[q.type] || q.type, q.type === 'shout' ? q.word : q.text, q.type === 'shout' ? '' : q.answered, g ? q.correct_n : '', g && q.answered ? pct(q.correct_n, q.answered) : '', g && q.avg_ms ? (q.avg_ms / 1000).toFixed(1) : '', g && !q.scored ? '연습' : '']); });
+  rows.push([]); rows.push(['순위', '이름', '팀', '점수', '맞힌 문제']);
+  ps.forEach((p, i) => rows.push([i + 1, nm(p.nickname), p.team != null && D.team_mode ? TEAM_NAMES[p.team] : '', p.score, p.correct]));
+  const text = '﻿' + rows.map(r => r.map(v => { v = String(v == null ? '' : v); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+  a.download = `결과보고서_${(D.org || REP.title || '').replace(/[\\/:*?"<>|]/g, '')}_${fmtDate(REP.played_at).slice(0, 10).replace(/\s/g, '')}.csv`; a.click();
+}
+route();
+</script>
+</body>
+</html>
