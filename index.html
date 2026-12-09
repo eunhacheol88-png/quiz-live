@@ -64,6 +64,7 @@
   .tlist { width: 100%; display: grid; gap: 8px; max-height: 44vh; overflow: auto; }
   .tlist button { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 700; font-size: 16px; }
   .tlist button b { margin-left: auto; color: var(--accent); }
+  .ghost { width: 100%; text-align: center; font-size: 13px; font-weight: 700; color: var(--muted); background: var(--surface2, #eee); border-radius: 999px; padding: 6px 12px; margin-bottom: 8px; }
   .rbar { position: relative; width: 100%; height: 26px; border-radius: 999px; background: var(--surface2, #eee); border: 1px solid var(--line); margin: 22px 0 4px; }
   .rfill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--accent); opacity: .35; transition: width 1.2s; }
   .rme { position: absolute; top: 50%; transform: translate(-50%, -62%); transition: left 1.2s; }
@@ -231,6 +232,7 @@ function topbar() {
   const nb = document.getElementById('nickBadge'); if (nb && nb.textContent !== S.me.nickname) nb.textContent = S.me.nickname;
   $('#topScore').textContent = S.room.mode === 'treasure' ? '★ ' + (S.me.stars || 0).toLocaleString()
     : S.room.mode === 'race' && S.race ? '🏁 ' + S.race.pos + '칸'
+    : S.room.mode === 'survival' && S.survival ? (S.survival.out ? '👻 탈락' : '❤️'.repeat(S.survival.lives))
     : S.room.mode === 'territory' && S.territory && S.me.team != null ? '🗺️ ' + ((S.territory.counts || {})[S.me.team] || 0) + '칸'
     : S.me.score.toLocaleString() + '점';
   const th = S.room.theme || {};
@@ -243,13 +245,13 @@ function render() {
   const st = S.room.status, idx = S.room.current_idx;
   const tr = S.treasure; const tkey = tr ? (tr.can_open ? 'o' : tr.pending ? 'p' : tr.done ? 'd' : '-') : '';
   const T = S.territory; const terrNow = S.room.mode === 'territory' && T && T.left > 0;
-  const key = st + ':' + idx + ':' + (S.answer ? 'a' : 'n') + tkey + (T ? ':L' + T.left + (terrNow ? JSON.stringify(T.cells) : '') : '');
+  const key = st + ':' + idx + ':' + (S.answer ? 'a' : 'n') + tkey + (S.survival ? ':S' + S.survival.lives : '') + (T ? ':L' + T.left + (terrNow ? JSON.stringify(T.cells) : '') : '');
   const chestNow = (S.room.mode === 'treasure' && tr && (tr.can_open || tr.pending)) || terrNow;
   if (key === viewKey && (st !== 'leaderboard' || chestNow)) return;
   viewKey = key;
   clearInterval(tickTimer);
   if (st === 'lobby') return viewWait();
-  if (st === 'question') return S.q && S.q.type === 'shout' ? viewShout() : (S.answer ? viewAnswered() : viewQuestion());
+  if (st === 'question') { S.q && S.q.type === 'shout' ? viewShout() : (S.answer ? viewAnswered() : viewQuestion()); return ghostNote(); }
   if (st === 'reveal') return S.q && S.q.type === 'shout' ? viewShout() : viewReveal();
   if (st === 'leaderboard') return chestNow ? viewReveal() : viewRank();
   if (st === 'ended') return viewEnd();
@@ -444,6 +446,26 @@ function viewReveal() {
   if (S.room.mode === 'treasure') treasureUI();
   if (S.room.mode === 'race') raceUI(ok);
   if (S.room.mode === 'territory') terrUI();
+  if (S.room.mode === 'survival') survUI(ok);
+}
+/* ---------- 🛡️ 생존전 ---------- */
+function ghostNote() {
+  if (S.room.mode !== 'survival' || !S.survival || !S.survival.out) return;
+  const n = document.createElement('div'); n.className = 'ghost';
+  n.textContent = '👻 탈락했지만 계속 풀어 봐요. 점수는 쌓이지만 생존에는 들어가지 않아요';
+  main.prepend(n);
+}
+function survUI(ok) {
+  const V = S.survival; if (!V) return;
+  const box = document.createElement('div'); box.className = 'tbox';
+  const hearts = '❤️'.repeat(V.lives) + '🤍'.repeat(Math.max(0, V.max - V.lives));
+  if (V.lost_now && V.out) box.innerHTML = `<div class="tres pop">💀 탈락!</div><div class="sub">그래도 계속 풀어 봐요. 선생님이 부활시켜 줄지도 몰라요!</div>`;
+  else if (V.lost_now) box.innerHTML = `<div class="tres pop">💔 목숨 하나를 잃었어요</div><div class="sub" style="font-size:26px">${hearts}</div>`;
+  else if (V.out) box.innerHTML = `<div class="tres">👻 탈락한 상태예요</div><div class="sub">응원하며 계속 풀어 봐요</div>`;
+  else box.innerHTML = `<div class="tres pop">🛡️ 생존!</div><div class="sub" style="font-size:26px">${hearts}</div>`;
+  box.innerHTML += `<div class="sub">남은 사람 ${V.alive}명 / ${S.me.total}명</div>`;
+  main.querySelector('.center').appendChild(box);
+  if (V.lost_now) vibrate([200, 80, 200]);
 }
 /* ---------- 🏁 레이스 ---------- */
 function raceBar() {
@@ -546,6 +568,7 @@ function viewRank() {
     ${QLAvatar.svg(myAv, 110)}
     <div class="msg head">${S.room.mode === 'treasure' ? '내 별 ★ ' + (S.me.stars || 0).toLocaleString()
       : S.room.mode === 'race' ? '🏁 ' + (S.race ? S.race.pos : 0) + '칸 달렸어요'
+      : S.room.mode === 'survival' && S.survival ? (S.survival.out ? '👻 탈락했어요' : '🛡️ 살아 있어요 ' + '❤️'.repeat(S.survival.lives))
       : S.room.mode === 'territory' && S.territory ? '🗺️ 우리 팀 땅 ' + ((S.territory.counts || {})[S.territory.my_team] || 0) + '칸'
       : '내 점수 ' + S.me.score.toLocaleString() + '점'}</div>
     ${S.room.mode === 'race' ? raceBar() : ''}
@@ -558,7 +581,7 @@ function viewEnd() {
   main.innerHTML = `<div class="center">
     ${QLAvatar.svg(myAv, 110)}
     <div class="msg head">${top ? ['🥇 1등', '🥈 2등', '🥉 3등'][r - 1] + '!' : '수고했어요!'}</div>
-    <div class="pts">${S.room.mode === 'treasure' ? '★ ' + (S.me.stars || 0).toLocaleString() : S.room.mode === 'race' && S.race ? '🏁 ' + S.race.pos + '칸' : S.me.score.toLocaleString() + '점'}</div>
+    <div class="pts">${S.room.mode === 'treasure' ? '★ ' + (S.me.stars || 0).toLocaleString() : S.room.mode === 'race' && S.race ? '🏁 ' + S.race.pos + '칸' : S.room.mode === 'survival' && S.survival ? (S.survival.out ? '💀 탈락' : '🛡️ 끝까지 생존!') : S.me.score.toLocaleString() + '점'}</div>
     ${S.room.mode === 'territory' && S.territory ? `<div class="tbox">${terrMap(false)}</div>` : ''}
     <div class="sub">맞힌 문제 ${S.me.correct_count}개</div>
     ${teamsHtml()}

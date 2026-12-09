@@ -171,6 +171,16 @@
   .tmap.small { max-width: min(300px, 24vw); margin: 6px auto 0; gap: 2px; }
   .tmap.small .tc { border-radius: 3px; }
   @media (max-width: 900px) { .terr { grid-template-columns: 1fr; } }
+  .sv { display: grid; grid-template-columns: repeat(auto-fit, 124px); justify-content: center; gap: 12px; width: min(1240px, 96vw); margin: 10px auto 0; max-height: 64vh; overflow: auto; padding: 4px; }
+  .sv .sp { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); animation: pop .4s both; cursor: pointer; text-align: center; }
+  .sv .sp b { font-size: 15px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sv .sp .hs { font-size: 14px; letter-spacing: 1px; } .sv .sp .hl { opacity: .35; }
+  .sv .sp .av { position: relative; }
+  .sv .sp.out { filter: grayscale(1); opacity: .45; }
+  .sv .sp.out:hover { opacity: .8; outline: 2px dashed var(--accent); }
+  .sv .sp .sk { position: absolute; right: -6px; bottom: -4px; font-size: 26px; }
+  .sv .sp.hit { animation: shake .5s .3s both; }
+  @keyframes shake { 0%,100% { transform: none; } 20% { transform: translateX(-6px) rotate(-3deg); } 40% { transform: translateX(6px) rotate(3deg); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
 </style>
 </head>
 <body>
@@ -273,7 +283,7 @@ async function askPin() {
 }
 
 /* ---------------- 방 설정 ---------------- */
-const setup = { set_id: null, team_mode: false, team_count: 2, team_pick: 'auto', theme: 'basic', org: '', accent: '', logo: '', auto_reveal: true, phone_view: 'full', short_url: '숏.한국/빵/퀴즈', org_custom: false, mode: 'classic', attack: true, warmup: false, grid: 'm' };
+const setup = { set_id: null, team_mode: false, team_count: 2, team_pick: 'auto', theme: 'basic', org: '', accent: '', logo: '', auto_reveal: true, phone_view: 'full', short_url: '숏.한국/빵/퀴즈', org_custom: false, mode: 'classic', attack: true, warmup: false, grid: 'm', lives: 1 };
 async function showSetup() {
   cleanupLive(); S.stopTension();
   $('#hPin').classList.add('hidden'); $('#hCount').classList.add('hidden');
@@ -302,13 +312,18 @@ async function showSetup() {
     <div class="card">
       <h2 class="head">진행 방식</h2>
       <label class="lbl">게임 모드</label>
-      <div class="opt" id="optMode"><button data-v="classic">기본 퀴즈</button><button data-v="treasure">💰 보물 쟁탈전</button><button data-v="race">🏁 레이스</button><button data-v="territory">🗺️ 영토 전쟁</button></div>
+      <div class="opt" id="optMode"><button data-v="classic">기본 퀴즈</button><button data-v="treasure">💰 보물 쟁탈전</button><button data-v="race">🏁 레이스</button><button data-v="territory">🗺️ 영토 전쟁</button><button data-v="survival">🛡️ 생존전</button></div>
       <div id="treasureOpts">
         <p class="hint">맞히면 보물 주머니 3개 중 하나를 골라 별을 모아요. 슬쩍(남의 별 25% 가져오기)과 자리바꿈(별을 통째로 바꾸기)이 나올 수 있어요. 순위는 별로 정해요.</p>
         <label class="check"><input type="checkbox" id="attackOn" ${setup.attack !== false ? 'checked' : ''}> 슬쩍과 자리바꿈 켜기 (끄면 별 얻기만 나와요)</label>
       </div>
       <div id="raceOpts">
         <p class="hint">맞히면 트랙에서 앞으로 달려요. 빨리 맞히면 2칸, 바로 앞 문제도 맞혔으면 부스터 +1칸, 2배 문제는 두 배로 가요. 외치기 점수를 받으면 1칸 더 가요. 순위는 위치로 정해요.</p>
+      </div>
+      <div id="survOpts">
+        <p class="hint">점수 문제(객관식.OX)를 틀리거나 못 풀면 목숨이 줄고, 다 잃으면 탈락해요. 탈락해도 계속 풀 수 있어요(점수만 쌓이고 생존에는 안 들어가요). 강사가 「생존자 보기」에서 부활시킬 수 있어요. 끝까지 남은 사람이 우승이에요.</p>
+        <label class="lbl">목숨</label>
+        <div class="opt" id="optLives"><button data-v="1">❤️ 1개</button><button data-v="2">❤️ 2개</button><button data-v="3">❤️ 3개</button></div>
       </div>
       <div id="terrOpts">
         <p class="hint">팀전으로만 해요. 맞힌 학생이 휴대폰 지도에서 땅 한 칸을 골라 팀 색으로 칠해요(2배 문제는 두 칸). 땅이 많은 팀이 이겨요.</p>
@@ -365,6 +380,7 @@ async function showSetup() {
     $('#treasureOpts').style.display = setup.mode === 'treasure' ? '' : 'none';
     $('#raceOpts').style.display = setup.mode === 'race' ? '' : 'none';
     $('#terrOpts').style.display = setup.mode === 'territory' ? '' : 'none';
+    $('#survOpts').style.display = setup.mode === 'survival' ? '' : 'none';
     $('#optTeam').querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.v === '1') === !!setup.team_mode));
     $('#teamOpts').style.display = setup.team_mode ? '' : 'none';
     QL.applyTheme({ name: setup.theme, accent: setup.accent }); setHeader();
@@ -375,6 +391,7 @@ async function showSetup() {
   $('#attackOn').onchange = e => { setup.attack = e.target.checked; $('#attackOn2').checked = setup.attack; afterChange(); };
   $('#attackOn2').onchange = e => { setup.attack = e.target.checked; $('#attackOn').checked = setup.attack; afterChange(); };
   bindOpt('#optGrid', 'grid', v => v);
+  bindOpt('#optLives', 'lives', v => +v);
   $('#warmupOn').onchange = e => { setup.warmup = e.target.checked; afterChange(); };
   bindOpt('#optTeam', 'team_mode', v => v === '1' || v === true);
   bindOpt('#optTeamN', 'team_count', v => +v);
@@ -409,7 +426,7 @@ async function showSetup() {
     const settings = {
       team_mode: setup.team_mode, team_count: setup.team_count, team_pick: setup.team_pick,
       auto_reveal: setup.auto_reveal, max_players: 190,
-      mode: setup.mode || 'classic', attack: setup.attack !== false, warmup: !!setup.warmup, grid: setup.grid || 'm',
+      mode: setup.mode || 'classic', attack: setup.attack !== false, warmup: !!setup.warmup, grid: setup.grid || 'm', lives: setup.lives || 1,
       theme: { name: setup.theme, org: setup.org || titleOf(setup.set_id), accent: setup.accent || null, logo: setup.logo || null, phone_view: setup.phone_view, short_url: setup.short_url || '' }
     };
     try {
@@ -432,7 +449,9 @@ function setHeader(theme) {
 const isTreasure = () => H && (H.room.settings.mode === 'treasure');
 const isRace = () => H && (H.room.settings.mode === 'race');
 const isTerr = () => H && (H.room.settings.mode === 'territory');
-const lbLabel = () => isTreasure() ? '보물 순위' : isRace() ? '🏁 레이스 보기' : isTerr() ? '🗺️ 영토 지도' : '전체 순위';
+const isSurv = () => H && (H.room.settings.mode === 'survival');
+const survOf = p => (H && H.survival && (H.survival.players || []).find(x => x.id === (p && p.id))) || { lives: 1, out: false };
+const lbLabel = () => isTreasure() ? '보물 순위' : isRace() ? '🏁 레이스 보기' : isTerr() ? '🗺️ 영토 지도' : isSurv() ? '🛡️ 생존자 보기' : '전체 순위';
 const posOf = p => { const r = H && H.race && (H.race.players || []).find(x => x.id === (p && p.id)); return r ? r.pos : 0; };
 const lastOf = p => { const r = H && H.race && (H.race.players || []).find(x => x.id === (p && p.id)); return r ? r.last : 0; };
 const cellsOf = t => (H && H.territory && H.territory.counts && H.territory.counts[t]) || 0;
@@ -455,6 +474,7 @@ const starsOf = p => (p && p.stars) || 0;
 function rankedPlayers() {
   if (isTreasure()) return [...H.players].sort((a, b) => starsOf(b) - starsOf(a));
   if (isRace()) return [...H.players].sort((a, b) => posOf(b) - posOf(a) || b.score - a.score);
+  if (isSurv()) return [...H.players].sort((a, b) => survOf(b).lives - survOf(a).lives || b.score - a.score);
   return H.players;
 }
 function terrFeedText(f) {
@@ -818,6 +838,7 @@ const teamHead = () => isTerr() ? '팀 순위 (땅)' : isRace() ? '팀 순위 (�
 function viewLeaderboard(changed) {
   if (isRace()) return viewRace(changed);
   if (isTerr()) return viewTerritory(changed);
+  if (isSurv()) return viewSurvival(changed);
   const idx = H.room.current_idx; const last = idx + 1 >= H.room.total;
   const team = H.room.settings.team_mode;
   const tre = isTreasure();
@@ -912,6 +933,37 @@ function viewTerritory(changed) {
     $('#nextBtn').onclick = () => act('next');
   }
 }
+/* ---------------- 🛡️ 생존전 ---------------- */
+function viewSurvival(changed) {
+  const idx = H.room.current_idx; const last = idx + 1 >= H.room.total;
+  const SV = H.survival || { max: 1, alive: 0, players: [] };
+  const ps = rankedPlayers();
+  const sig = 'surv' + JSON.stringify(SV.players) + ps.map(p => p.nickname).join();
+  if (!changed && main.dataset.sig === sig) return;
+  main.dataset.sig = sig;
+  if (changed) S.drumroll(0.8);
+  const dead = ps.filter(p => survOf(p).out).length;
+  const hearts = n => '❤️'.repeat(n) + (SV.max > n ? '<span class="hl">' + '🤍'.repeat(SV.max - n) + '</span>' : '');
+  main.innerHTML = `<h1 class="head bigtitle" style="margin-bottom:4px">🛡️ 생존자 ${SV.alive}명 <span class="muted" style="font-size:.5em">/ ${ps.length}명</span></h1>
+    <div class="sv">${ps.map((p, i) => { const v = survOf(p);
+      return `<div class="sp ${v.out ? 'out' : ''} ${v.lost_now ? 'hit' : ''}" style="animation-delay:${Math.min(i, 30) * 0.03}s" ${v.out ? `data-rv="${p.id}" title="눌러서 부활"` : `data-pid="${p.id}"`}>
+        <div class="av">${avatarOf(p, 64)}${v.out ? '<span class="sk">💀</span>' : ''}</div><b>${esc(p.nickname)}</b>
+        <span class="hs">${v.out ? (v.lost_now ? '방금 탈락' : '탈락') : hearts(v.lives)}</span></div>`; }).join('')}</div>`;
+  main.querySelectorAll('[data-rv]').forEach(el => el.onclick = () => revive(el.dataset.rv));
+  main.querySelectorAll('.sv [data-pid]').forEach(el => el.onclick = () => openPlayer(el.dataset.pid));
+  controls.innerHTML = `<span class="hint">Q${idx + 1} / ${H.room.total}  |  탈락한 사람을 누르면 부활해요</span><span class="sp"></span>
+    ${dead ? `<button class="btn big" id="rvAll">✨ 모두 부활 (${dead}명)</button>` : ''}
+    <button class="btn primary big" id="nextBtn">${last ? '최종 결과' : '다음 문제'}</button>`;
+  if ($('#rvAll')) $('#rvAll').onclick = () => revive(null);
+  $('#nextBtn').onclick = () => act('next');
+}
+async function revive(pid) {
+  try {
+    const s = await rpc('host_revive', { p_token: host.token, p_player: pid });
+    H = s; ping(); main.dataset.sig = ''; S.fanfare && S.fanfare(); render();
+    toast(pid ? '부활시켰어요!' : '탈락한 사람을 모두 부활시켰어요!');
+  } catch (e) { toast(errMsg(e)); }
+}
 function viewEnd(changed) {
   if (!changed) return;
   const team = H.room.settings.team_mode;
@@ -922,9 +974,10 @@ function viewEnd(changed) {
   const D = 1.6;
   main.innerHTML = `
     ${team && tr.length ? `<div class="winner-team head pop" style="animation-delay:${D + 1.6}s">우승 <span style="color:${TEAM_COLORS[tr[0].t]}">${TEAM_NAMES[tr[0].t]}</span> <span class="muted" style="font-size:22px">${isTerr() ? '땅 ' + tr[0].avg.toLocaleString() + '칸' : isRace() ? '평균 ' + tr[0].avg.toLocaleString() + '칸' : '평균 ' + tr[0].avg.toLocaleString() + '점'}</span></div>
-    ${isTerr() ? terrMapHtml(true) : ''}` : ''}
+    ${isTerr() ? terrMapHtml(true) : ''}
+    ${isSurv() ? `<div class="winner-team head pop" style="animation-delay:${D + 1.6}s">🛡️ 끝까지 살아남은 사람 ${(H.survival && H.survival.alive) || 0}명</div>` : ''}` : ''}
     <div class="podium">${order.map(i => p[i] ? `<div class="s"><div class="name" style="animation-delay:${D + 0.5 + (2 - i) * 0.55}s"><div style="display:flex;justify-content:center;margin-bottom:6px">${avatarOf(p[i], i === 0 ? 96 : 76)}</div>${esc(p[i].nickname)}</div>
-      <div class="pts" style="animation-delay:${D + 0.5 + (2 - i) * 0.55}s">${tre ? '★ ' + starsOf(p[i]).toLocaleString() + '개' : isRace() ? '🏁 ' + posOf(p[i]) + '칸' : p[i].score.toLocaleString() + '점'}  |  정답 ${p[i].correct}개</div>
+      <div class="pts" style="animation-delay:${D + 0.5 + (2 - i) * 0.55}s">${tre ? '★ ' + starsOf(p[i]).toLocaleString() + '개' : isRace() ? '🏁 ' + posOf(p[i]) + '칸' : isSurv() ? (survOf(p[i]).out ? '💀 탈락' : '🛡️ 생존 ' + '❤️'.repeat(survOf(p[i]).lives)) : p[i].score.toLocaleString() + '점'}  |  정답 ${p[i].correct}개</div>
       <div class="blk" style="height:${heights[i]};background:${colors[i]};animation-delay:${D + (2 - i) * 0.55}s">${i + 1}</div></div>` : '').join('')}</div>`;
   S.drumroll(D); setTimeout(() => { S.fanfare(); QL.confetti(150); }, (D + 1.6) * 1000);
   controls.innerHTML = `<button class="btn" id="csvBtn">결과 엑셀(CSV) 받기</button><button class="btn" id="repBtn">📊 결과 보고서</button><span class="sp"></span>
@@ -946,8 +999,9 @@ function downloadCsv() {
   const team = H.room.settings.team_mode;
   const tre = isTreasure();
   const rc = isRace();
-  const rows = [['순위', '이름', ...(team ? ['팀'] : []), ...(tre ? ['별'] : []), ...(rc ? ['레이스 위치(칸)'] : []), '점수', '맞힌 문제 수']];
-  rankedPlayers().forEach((p, i) => rows.push([i + 1, p.nickname, ...(team ? [p.team != null ? TEAM_NAMES[p.team] : ''] : []), ...(tre ? [starsOf(p)] : []), ...(rc ? [posOf(p)] : []), p.score, p.correct]));
+  const sv = isSurv();
+  const rows = [['순위', '이름', ...(team ? ['팀'] : []), ...(tre ? ['별'] : []), ...(rc ? ['레이스 위치(칸)'] : []), ...(sv ? ['생존', '남은 목숨'] : []), '점수', '맞힌 문제 수']];
+  rankedPlayers().forEach((p, i) => rows.push([i + 1, p.nickname, ...(team ? [p.team != null ? TEAM_NAMES[p.team] : ''] : []), ...(tre ? [starsOf(p)] : []), ...(rc ? [posOf(p)] : []), ...(sv ? [survOf(p).out ? '탈락' : '생존', survOf(p).lives] : []), p.score, p.correct]));
   if (team) { rows.push([]); rows.push(['팀 순위', '팀', isTerr() ? '땅(칸)' : rc ? '평균 위치(칸)' : '평균 점수', '인원']); teamRanking().forEach((x, i) => rows.push([i + 1, TEAM_NAMES[x.t], x.avg, x.n])); }
   const csv = '﻿' + rows.map(r => r.map(v => { v = String(v == null ? '' : v); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\r\n');
   const a = document.createElement('a');
