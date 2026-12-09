@@ -67,6 +67,11 @@
   .opts input.ex { flex: 1; min-width: 220px; padding: 9px 12px; border-radius: 10px; border: 2px solid #ddd; font-size: 15px; }
   .savebar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; box-shadow: 0 -4px 16px rgba(0,0,0,.08); padding: 12px 22px; display: flex; gap: 10px; align-items: center; z-index: 30; }
   .savebar .sp { flex: 1; }
+  .iprompt { margin-top: 10px; background: #f7f5ff; border: 1px dashed #c9bdf5; border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; }
+  .iprompt textarea { min-height: 52px; font-size: 14px; }
+  .ipacts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .ipacts .hint { color: #888; font-size: 12px; }
+  .addip { margin-top: 8px; background: transparent; border-style: dashed; color: #6d4bd8; }
   .dirty { color: #c0392b; font-weight: 700; }
   .addrow { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
   .addrow button { background: #fff; border: 1px dashed var(--line); color: var(--ink); padding: 12px 16px; border-radius: 12px; font-weight: 800; }
@@ -86,6 +91,7 @@
 <div class="savebar hidden" id="savebar">
   <button class="btn" id="backBtn">← 목록</button>
   <span id="dirty"></span><span class="sp"></span>
+  <label class="btn" style="cursor:pointer" title="파일 이름에 문제 번호를 넣어 주세요 (예: Q3.png, 3번.jpg)">🖼 그림 한꺼번에 넣기<input type="file" id="bulkImg" accept="image/*" multiple hidden></label>
   <button class="btn" id="pasteBtn">📋 엑셀에서 붙여넣기</button>
   <button class="btn primary" id="saveBtn">💾 저장</button>
 </div>
@@ -415,6 +421,9 @@ function qCard(q, i) {
       <label class="imgdrop">🖼 이미지 넣기 (파일 고르기, 끌어다 놓기, Ctrl+V)<input type="file" accept="image/*" data-f="img" hidden></label>
       ${q.image ? `<img src="${esc(q.image)}"><button class="btn small" data-t="noimg">이미지 빼기</button>` : ''}
     </div>
+    ${q.img_prompt != null ? `<div class="iprompt"><b>🎨 그림 프롬프트</b><textarea data-f="img_prompt" rows="2" maxlength="600" placeholder="제미나이에 붙여 넣을 그림 설명">${esc(q.img_prompt)}</textarea>
+      <div class="ipacts"><button class="btn small" data-t="cpprompt">복사</button><a class="btn small" href="https://gemini.google.com/app" target="_blank" rel="noopener" style="text-decoration:none">제미나이 열기</a><span class="hint">만든 그림을 위 「이미지 넣기」에 끌어다 놓거나 Ctrl+V</span><button class="btn small" data-t="noprompt" style="margin-left:auto">칸 빼기</button></div></div>`
+      : `<button class="btn small addip" data-t="addprompt">🎨 그림 프롬프트 칸 넣기</button>`}
     ${hasCh ? `<div class="chs">${q.choices.map((c, j) => `<div class="ch" style="background:${q.type === 'ox' ? (j === 0 ? COLORS[1] : COLORS[0]) : COLORS[j % 6]}">
         <span>${q.type === 'ox' ? '' : SHAPES[j % 6]}</span>
         <input type="text" data-c="${j}" maxlength="80" value="${esc(c)}" placeholder="보기 ${j + 1}" ${q.type === 'ox' ? 'readonly' : ''}>
@@ -459,6 +468,10 @@ function bindQ(el, i) {
   const t = (name, fn) => { const b = el.querySelector(`[data-t=${name}]`); if (b) b.onclick = fn; };
   t('addch', () => { q.choices.push(''); ch(); drawQs(); });
   t('noimg', () => { q.image = ''; ch(); drawQs(); });
+  t('addprompt', () => { q.img_prompt = ''; ch(); drawQs(); });
+  t('noprompt', () => { delete q.img_prompt; ch(); drawQs(); });
+  t('cpprompt', async () => { try { await navigator.clipboard.writeText(q.img_prompt || ''); toast('그림 프롬프트를 복사했어요.'); } catch (_) { toast('복사가 안 되면 칸을 눌러 직접 복사해 주세요.'); } });
+  const ipt = el.querySelector('[data-f=img_prompt]'); if (ipt) ipt.oninput = e => { q.img_prompt = e.target.value; ch(); };
   bindTools(el, i, q, ch);
   bindImage(el, q, ch);
 }
@@ -496,12 +509,27 @@ function validate(list) {
   });
   return errs;
 }
+// 그림 한꺼번에 넣기: 파일 이름의 숫자(Q3, 3번, 03)로 문제를 찾아 붙여요
+async function bulkImages(files) {
+  if (!cur) return;
+  let ok = 0, miss = [];
+  for (const f of files) {
+    const m = f.name.replace(/\.[^.]+$/, '').match(/(\d+)/);
+    const n = m ? parseInt(m[1], 10) : NaN;
+    if (!n || !cur.questions[n - 1]) { miss.push(f.name); continue; }
+    toast(`그림 올리는 중… (${ok + 1}/${files.length})`, 8000);
+    try { cur.questions[n - 1].image = await QL.uploadImage(f); ok++; } catch (_) { miss.push(f.name); }
+  }
+  if (ok) { setDirty(true); drawQs(); }
+  toast(`${ok}개 넣었어요.${miss.length ? ' 번호를 못 찾은 파일: ' + miss.slice(0, 3).join(', ') + (miss.length > 3 ? ' 외' : '') : ''} 저장을 눌러야 남아요.`, 6000);
+}
 function cleanQ(q) {
   const o = { type: q.type, text: (q.text || '').trim(), image: q.image || '', time: +q.time || 0 };
   if (q.type === 'mc' || q.type === 'ox' || q.type === 'poll') o.choices = q.choices;
   if (q.type === 'mc' || q.type === 'ox') { o.correct = q.correct; o.score = scoreOf(q); o.double = o.score === 'double'; if (q.rank === false) o.rank = false; }
   if (q.type === 'shout') { o.word = (q.word || '').replace(/\s+/g, ''); o.time = 0; o.score = scoreOf(q) === 'practice' ? 'practice' : 'normal'; }
   if (q.explanation && q.explanation.trim()) o.explanation = q.explanation.trim();
+  if (q.img_prompt != null && String(q.img_prompt).trim()) o.img_prompt = String(q.img_prompt).trim();
   return o;
 }
 async function save() {
@@ -539,16 +567,17 @@ function rowToQ(cells) {
   if (c[8]) q.explanation = c[8];
   if (/^https?:\/\//.test(c[10] || '')) q.image = c[10];
   if (/^(끄기|x|n|no|아니오|0|off)$/i.test(c[11] || '')) q.rank = false;
+  if (c[12]) q.img_prompt = c[12];
   return q;
 }
 // ---------- 엑셀 ----------
-const XL_HEAD = ['유형', '문제 (외치기는 단어)', '보기1 (외치기는 안내문구)', '보기2', '보기3', '보기4', '정답 (번호 또는 O/X)', '시간(초)', '해설', '점수 (2배는 2, 연습은 연습)', '이미지 주소', '정답자 순위 (끄기)'];
+const XL_HEAD = ['유형', '문제 (외치기는 단어)', '보기1 (외치기는 안내문구)', '보기2', '보기3', '보기4', '정답 (번호 또는 O/X)', '시간(초)', '해설', '점수 (2배는 2, 연습은 연습)', '이미지 주소', '정답자 순위 (끄기)', '그림 프롬프트 (제미나이)'];
 const XL_TYPE = { mc: '객관식', ox: 'OX', poll: '투표', scale: '척도', wordcloud: '워드클라우드', open: '자유', shout: '외치기' };
 function qToRow(q) {
   if (q.type === 'shout') return ['외치기', q.word || '', q.text || '', '', '', '', '', '', '', scoreOf(q) === 'practice' ? '연습' : '', '', ''];
   const ch = q.type === 'mc' || q.type === 'poll' ? (q.choices || []) : [];
   const ans = q.type === 'mc' ? (q.correct || []).map(i => i + 1).join(',') : q.type === 'ox' ? ((q.correct || [0])[0] === 1 ? 'X' : 'O') : '';
-  return [XL_TYPE[q.type] || q.type, q.text || '', ch[0] || '', ch[1] || '', ch[2] || '', ch[3] || '', ans, q.time || '', q.explanation || '', scoreOf(q) === 'double' ? 2 : scoreOf(q) === 'practice' ? '연습' : '', q.image || '', q.rank === false ? '끄기' : ''];
+  return [XL_TYPE[q.type] || q.type, q.text || '', ch[0] || '', ch[1] || '', ch[2] || '', ch[3] || '', ans, q.time || '', q.explanation || '', scoreOf(q) === 'double' ? 2 : scoreOf(q) === 'practice' ? '연습' : '', q.image || '', q.rank === false ? '끄기' : '', q.img_prompt || ''];
 }
 const XL_GUIDE = [['쓰는 방법'], ['1. 퀴즈 시트에 한 줄에 한 문제씩 적어요. 첫 줄(제목 줄)은 그대로 두세요.'],
   ['2. 유형: 객관식, OX, 투표, 척도, 워드클라우드, 자유, 외치기'], ['3. 객관식 정답은 보기 번호로 적어요. 여러 개면 1,3 처럼 적어요. OX 정답은 O 또는 X.'],
@@ -646,6 +675,7 @@ async function exportSet(id) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
   a.download = s.title.replace(/[\\/:*?"<>|]/g, '') + '.json'; a.click();
 }
+$('#bulkImg').onchange = e => { bulkImages([...e.target.files]); e.target.value = ''; };
 $('#pasteBtn').onclick = () => {
   const m = document.createElement('div'); m.className = 'modal';
   m.innerHTML = `<div class="card">
