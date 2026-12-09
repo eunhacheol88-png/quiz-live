@@ -180,6 +180,8 @@
   .sv .sp.out:hover { opacity: .8; outline: 2px dashed var(--accent); }
   .sv .sp .sk { position: absolute; right: -6px; bottom: -4px; font-size: 26px; }
   .sv .sp.hit { animation: shake .5s .3s both; }
+  .sv .sp.rev { border-color: #ff8a3d; box-shadow: 0 0 0 3px rgba(255,138,61,.45), 0 0 24px rgba(255,138,61,.5); }
+  #revBanner { position: fixed; top: 88px; left: 0; right: 0; margin: 0 auto; width: fit-content; z-index: 25; background: linear-gradient(90deg, #ff5c2a, #ffb020); color: #1d1d1f; font-weight: 900; font-size: 20px; padding: 10px 24px; border-radius: 999px; box-shadow: 0 6px 24px rgba(255,92,42,.4); animation: pop .5s both; white-space: nowrap; }
   @keyframes shake { 0%,100% { transform: none; } 20% { transform: translateX(-6px) rotate(-3deg); } 40% { transform: translateX(6px) rotate(3deg); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
   .missing { margin-top: 16px; padding: 12px 14px; border-radius: 14px; border: 1px dashed var(--line); }
   .missing > div:last-child { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
@@ -549,6 +551,12 @@ function feedText(f) {
   if (f.kind === 'bonus') return `🏅 ${w}님 외치기 보너스 별 +${f.delta}`;
   return `💨 ${w}님 꽝!`;
 }
+function drawRevival() {
+  let el = document.getElementById('revBanner');
+  const on = isSurv() && H.survival && H.survival.revival && ['question', 'reveal'].includes(H.room.status);
+  if (!on) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'revBanner'; el.textContent = '🔥 패자부활전  |  탈락한 사람이 맞히면 부활!'; document.body.appendChild(el); }
+}
 function drawFeed() {
   let el = document.getElementById('feed');
   const items = isTreasure() ? (H.feed || []).map(feedText) : (isTerr() && H.room.status === 'reveal') ? ((H.territory && H.territory.feed) || []).map(terrFeedText) : [];
@@ -647,7 +655,7 @@ function render() {
   const changed = key !== viewKey; viewKey = key;
   if (changed && st !== 'question') { S.stopTension(); clearInterval(tickTimer); }
   if (changed && st !== 'reveal') clearTimeout(revTimer);
-  drawFeed();
+  drawFeed(); drawRevival();
   if (st === 'lobby') return viewLobby(changed);
   if (st === 'question') return curQ().type === 'shout' ? viewShout(changed) : viewQuestion(changed);
   if (st === 'reveal') return viewReveal(changed);
@@ -1013,15 +1021,22 @@ function viewSurvival(changed) {
   const hearts = n => '❤️'.repeat(n) + (SV.max > n ? '<span class="hl">' + '🤍'.repeat(SV.max - n) + '</span>' : '');
   main.innerHTML = `<h1 class="head bigtitle" style="margin-bottom:4px">🛡️ 생존자 ${SV.alive}명 <span class="muted" style="font-size:.5em">/ ${ps.length}명</span></h1>
     <div class="sv">${ps.map((p, i) => { const v = survOf(p);
-      return `<div class="sp ${v.out ? 'out' : ''} ${v.lost_now ? 'hit' : ''}" style="animation-delay:${Math.min(i, 30) * 0.03}s" ${v.out ? `data-rv="${p.id}" title="눌러서 부활"` : `data-pid="${p.id}"`}>
+      return `<div class="sp ${v.out ? 'out' : ''} ${v.lost_now ? 'hit' : ''} ${v.revived_now ? 'rev' : ''}" style="animation-delay:${Math.min(i, 30) * 0.03}s" ${v.out ? `data-rv="${p.id}" title="눌러서 부활"` : `data-pid="${p.id}"`}>
         <div class="av">${avatarOf(p, 64)}${v.out ? '<span class="sk">💀</span>' : ''}</div><b>${esc(p.nickname)}</b>
-        <span class="hs">${v.out ? (v.lost_now ? '방금 탈락' : '탈락') : hearts(v.lives)}</span></div>`; }).join('')}</div>`;
+        <span class="hs">${v.revived_now ? '🔥 부활!' : v.out ? (v.lost_now ? '방금 탈락' : '탈락') : hearts(v.lives)}</span></div>`; }).join('')}</div>`;
   main.querySelectorAll('[data-rv]').forEach(el => el.onclick = () => revive(el.dataset.rv));
   main.querySelectorAll('.sv [data-pid]').forEach(el => el.onclick = () => openPlayer(el.dataset.pid));
   controls.innerHTML = `<span class="hint">Q${idx + 1} / ${H.room.total}  |  탈락한 사람을 누르면 부활해요</span><span class="sp"></span>
+    ${!last ? `<button class="btn big ${SV.revival_next ? 'primary' : ''}" id="rvNext" title="탈락한 사람만 도전해요. 맞히면 목숨 1개로 부활, 살아 있는 사람은 목숨이 줄지 않아요">${SV.revival_next ? '🔥 다음 문제 패자부활전 (취소)' : '🔥 다음 문제를 패자부활전으로'}</button>` : ''}
     ${dead ? `<button class="btn big" id="rvAll">✨ 모두 부활 (${dead}명)</button>` : ''}
     <button class="btn primary big" id="nextBtn">${last ? '최종 결과' : '다음 문제'}</button>`;
   if ($('#rvAll')) $('#rvAll').onclick = () => revive(null);
+  if ($('#rvNext')) $('#rvNext').onclick = async () => {
+    const nxt = idx + 1, cur = (H.room.settings.revival_qs || []).filter(x => x !== nxt);
+    await act('settings', { revival_qs: SV.revival_next ? cur : [...cur, nxt] });
+    main.dataset.sig = ''; viewSurvival(true);
+    toast(H.survival && H.survival.revival_next ? '다음 문제는 패자부활전이에요! 탈락한 사람이 맞히면 부활해요' : '패자부활전을 취소했어요');
+  };
   $('#nextBtn').onclick = () => act('next');
 }
 async function revive(pid) {

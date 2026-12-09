@@ -69,6 +69,7 @@
   .roster button.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
   .roster button[disabled] { opacity: .4; }
   .roster button small { font-size: 11px; font-weight: 600; color: var(--muted); }
+  .ghost.fire { background: linear-gradient(90deg, #ff5c2a, #ffb020); color: #1d1d1f; font-size: 14px; }
   .ghost { width: 100%; text-align: center; font-size: 13px; font-weight: 700; color: var(--muted); background: var(--surface2, #eee); border-radius: 999px; padding: 6px 12px; margin-bottom: 8px; }
   .rbar { position: relative; width: 100%; height: 26px; border-radius: 999px; background: var(--surface2, #eee); border: 1px solid var(--line); margin: 22px 0 4px; }
   .rfill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--accent); opacity: .35; transition: width 1.2s; }
@@ -474,22 +475,27 @@ function viewReveal() {
 }
 /* ---------- 🛡️ 생존전 ---------- */
 function ghostNote() {
-  if (S.room.mode !== 'survival' || !S.survival || !S.survival.out) return;
-  const n = document.createElement('div'); n.className = 'ghost';
-  n.textContent = '👻 탈락했지만 계속 풀어 봐요. 점수는 쌓이지만 생존에는 들어가지 않아요';
+  if (S.room.mode !== 'survival' || !S.survival) return;
+  const V = S.survival; if (!V.out && !V.revival) return;
+  const n = document.createElement('div'); n.className = 'ghost' + (V.revival ? ' fire' : '');
+  n.textContent = V.revival ? (V.out ? '🔥 패자부활전! 맞히면 다시 살아나요' : '🔥 패자부활전이에요. 살아 있는 사람은 목숨이 줄지 않아요')
+    : '👻 탈락했지만 계속 풀어 봐요. 점수는 쌓이지만 생존에는 들어가지 않아요';
   main.prepend(n);
 }
 function survUI(ok) {
   const V = S.survival; if (!V) return;
   const box = document.createElement('div'); box.className = 'tbox';
   const hearts = '❤️'.repeat(V.lives) + '🤍'.repeat(Math.max(0, V.max - V.lives));
-  if (V.lost_now && V.out) box.innerHTML = `<div class="tres pop">💀 탈락!</div><div class="sub">그래도 계속 풀어 봐요. 선생님이 부활시켜 줄지도 몰라요!</div>`;
+  if (V.revived_now) box.innerHTML = `<div class="tres pop">🔥 부활!</div><div class="sub">패자부활전 성공! 다시 살아났어요 ❤️</div>`;
+  else if (V.revival && !V.out) box.innerHTML = `<div class="tres">🛡️ 생존 중</div><div class="sub">패자부활전이라 목숨이 그대로예요 ${hearts}</div>`;
+  else if (V.lost_now && V.out) box.innerHTML = `<div class="tres pop">💀 탈락!</div><div class="sub">그래도 계속 풀어 봐요. 선생님이 부활시켜 줄지도 몰라요!</div>`;
   else if (V.lost_now) box.innerHTML = `<div class="tres pop">💔 목숨 하나를 잃었어요</div><div class="sub" style="font-size:26px">${hearts}</div>`;
   else if (V.out) box.innerHTML = `<div class="tres">👻 탈락한 상태예요</div><div class="sub">응원하며 계속 풀어 봐요</div>`;
   else box.innerHTML = `<div class="tres pop">🛡️ 생존!</div><div class="sub" style="font-size:26px">${hearts}</div>`;
   box.innerHTML += `<div class="sub">남은 사람 ${V.alive}명 / ${S.me.total}명</div>`;
   main.querySelector('.center').appendChild(box);
   if (V.lost_now) vibrate([200, 80, 200]);
+  if (V.revived_now) { vibrate([60, 80, 60, 80, 160]); QL.confetti(60); }
 }
 /* ---------- 🏁 레이스 ---------- */
 function raceBar() {
