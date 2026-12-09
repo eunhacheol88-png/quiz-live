@@ -176,7 +176,7 @@ async function showList() {
   let sets = [];
   try { sets = await rpc('admin_list_sets', { p_pin: pin }); } catch (e) { toast(errMsg(e)); if (/bad_pin/.test(e.message)) { clearTok(); return gate(); } }
   app.innerHTML = `<div style="display:flex;align-items:center;gap:10px"><h1 class="head">내 퀴즈 세트</h1><span style="flex:1"></span>
-    <button class="btn primary" id="newSet">+ 새 퀴즈 세트</button></div>
+    <button class="btn" id="qaBtn">💬 답변 모음</button><button class="btn primary" id="newSet">+ 새 퀴즈 세트</button></div>
     <div class="setbar"><input class="input" id="setQ" placeholder="🔍 세트 이름으로 찾기" value="${esc(listQ)}" style="flex:1;min-width:200px">
       <div class="fchips" id="fchips"></div></div>
     <div class="setlist" id="setlist"></div>
@@ -186,6 +186,7 @@ async function showList() {
     <div style="margin-top:30px;color:#888;font-size:14px">
       <button class="btn small" id="chPin">강사 PIN 바꾸기</button>
       <button class="btn small" id="logout">🔒 화면 잠그기</button></div>`;
+  $('#qaBtn').onclick = openQa;
   $('#newSet').onclick = () => openSet({ id: null, title: '새 퀴즈', questions: [blankQ('mc')] }, true);
   const folders = [...new Set(sets.map(x => x.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
   if (listF && listF !== '*' && listF !== '-' && !folders.includes(listF)) listF = '*';
@@ -314,6 +315,46 @@ function draw() {
   drawQs();
 }
 // 문제 은행: 모든 세트에서 문제를 찾아 골라 넣어요(복사본이 들어가요)
+async function openQa() {
+  let d = document.getElementById('qaDlg');
+  if (!d) {
+    d = document.createElement('div'); d.id = 'qaDlg';
+    d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:99';
+    d.innerHTML = `<div style="background:#fff;color:#1d1d1f;border-radius:16px;padding:22px;width:min(760px,94vw);max-height:88vh;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;align-items:center;gap:10px"><h3 style="margin:0;font-size:20px">💬 답변 모음</h3><span style="flex:1"></span><button class="btn small" id="qaX">닫기</button></div>
+      <p style="margin:0;color:#666;font-size:14px">수업 중 질문함에서 적은 답이 모여요. 비슷한 질문이 오면 강사 화면에서 이 답을 불러와요. 고친 답은 다음부터 바로 쓰여요.</p>
+      <input class="input" id="qaQ" placeholder="🔍 질문이나 답으로 찾기">
+      <div id="qaList" style="overflow:auto;display:grid;gap:8px;min-height:200px"></div></div>`;
+    document.body.appendChild(d);
+  }
+  d.style.display = 'flex';
+  let all = [];
+  const close = () => { d.style.display = 'none'; };
+  const draw = () => {
+    const kw = $('#qaQ').value.trim().toLowerCase();
+    const list = all.filter(x => !kw || (x.question + ' ' + x.answer).toLowerCase().includes(kw));
+    $('#qaList').innerHTML = list.length ? list.map(x => `<div style="border:1px solid #e4e4ea;border-radius:12px;padding:12px 14px;display:grid;gap:8px">
+        <div style="font-weight:700">❓ ${esc(x.question)}</div>
+        <textarea class="input" data-id="${x.id}" style="min-height:64px">${esc(x.answer)}</textarea>
+        <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#888"><span>${esc(x.set_title || '')}${x.uses ? '  |  불러온 횟수 ' + x.uses : ''}</span><span style="flex:1"></span>
+          <button class="btn small" data-del="${x.id}">지우기</button><button class="btn small primary" data-save="${x.id}">저장</button></div></div>`).join('')
+      : `<p style="color:#888">${all.length ? '찾는 답이 없어요.' : '아직 모인 답이 없어요. 수업 중 질문함에서 「💬 답 적기」로 답하면 여기에 쌓여요.'}</p>`;
+    $('#qaList').querySelectorAll('button[data-save]').forEach(b => b.onclick = async () => {
+      const id = +b.dataset.save, v = $('#qaList').querySelector(`textarea[data-id="${id}"]`).value.trim();
+      if (!v) return toast('답이 비어 있어요. 지우려면 지우기를 눌러 주세요.');
+      try { await rpc('admin_qa_save', { p_pin: pin, p_id: id, p_answer: v }); const x = all.find(y => y.id === id); if (x) x.answer = v; toast('답을 고쳤어요'); } catch (e) { toast(errMsg(e)); }
+    });
+    $('#qaList').querySelectorAll('button[data-del]').forEach(b => b.onclick = async () => {
+      if (!confirm('이 답을 답변 모음에서 지울까요?')) return;
+      try { await rpc('admin_qa_save', { p_pin: pin, p_id: +b.dataset.del, p_answer: '' }); all = all.filter(y => y.id !== +b.dataset.del); draw(); toast('지웠어요'); } catch (e) { toast(errMsg(e)); }
+    });
+  };
+  $('#qaX').onclick = close; d.onclick = e => { if (e.target === d) close(); };
+  $('#qaQ').value = ''; $('#qaQ').oninput = draw;
+  $('#qaList').innerHTML = '<p style="color:#888">불러오는 중…</p>';
+  try { all = await rpc('admin_qa_bank', { p_pin: pin }) || []; } catch (e) { $('#qaList').innerHTML = `<p style="color:#c0392b">${esc(errMsg(e))}</p>`; return; }
+  draw();
+}
 async function openBank() {
   let d = document.getElementById('bankDlg');
   if (!d) {
