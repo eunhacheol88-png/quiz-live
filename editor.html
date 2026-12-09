@@ -320,30 +320,49 @@ async function openBank() {
     d = document.createElement('div'); d.id = 'bankDlg';
     d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:99';
     d.innerHTML = `<div style="background:#fff;color:#1d1d1f;border-radius:16px;padding:22px;width:min(760px,94vw);max-height:88vh;display:flex;flex-direction:column;gap:10px">
-      <div style="display:flex;align-items:center;gap:10px"><h3 style="margin:0;font-size:20px">📥 다른 세트에서 문제 가져오기</h3><span style="flex:1"></span><button class="btn small" id="bkX">닫기</button></div>
+      <div style="display:flex;align-items:center;gap:10px"><h3 style="margin:0;font-size:20px">📥 문제 가져오기</h3><span style="flex:1"></span><button class="btn small" id="bkX">닫기</button></div>
+      <div style="display:flex;gap:6px" id="bkSrc"><button class="btn small primary" data-s="sets">다른 세트</button><button class="btn small" data-s="student">📦 학생 문제 보관함</button></div>
       <input class="input" id="bkQ" placeholder="문제 글, 보기, 세트 이름으로 찾기 (비우면 최근 문제)">
       <div id="bkList" style="overflow:auto;display:grid;gap:6px;min-height:200px"></div>
       <div style="display:flex;align-items:center;gap:10px"><span id="bkN" style="color:#666;font-weight:700"></span><span style="flex:1"></span><button class="btn primary" id="bkAdd">선택한 문제 넣기</button></div></div>`;
     document.body.appendChild(d);
   }
   d.classList.remove('hidden'); d.style.display = 'flex';
-  const picked = new Map(); let found = [], tmr = null;
+  const picked = new Map(); let found = [], tmr = null, src = 'sets', bankAll = null;
   const close = () => { d.style.display = 'none'; };
   const drawN = () => { $('#bkN').textContent = picked.size ? `${picked.size}문제 골랐어요` : ''; };
   const search = async () => {
     $('#bkList').innerHTML = '<p style="color:#888">찾는 중…</p>';
-    try { found = await rpc('admin_search_questions', { p_pin: pin, p_q: $('#bkQ').value }) || []; } catch (e) { $('#bkList').innerHTML = `<p style="color:#c0392b">${esc(errMsg(e))}</p>`; return; }
-    found = found.filter(x => !(cur.id && x.set_id === cur.id));
+    try {
+      if (src === 'student') {
+        if (!bankAll) bankAll = await rpc('admin_quiz_bank', { p_pin: pin }) || [];
+        const kw = $('#bkQ').value.trim().toLowerCase();
+        found = bankAll.map(b => ({ set_id: 'bank', idx: b.id, set_title: (b.set_title || '') + ' | 낸 학생 ' + (b.who || ''), q: Object.assign({}, b.q, { by: b.who || '학생' }), bank: b.id }))
+          .filter(x => !kw || JSON.stringify(x).toLowerCase().includes(kw));
+      } else {
+        found = await rpc('admin_search_questions', { p_pin: pin, p_q: $('#bkQ').value }) || [];
+        found = found.filter(x => !(cur.id && x.set_id === cur.id));
+      }
+    } catch (e) { $('#bkList').innerHTML = `<p style="color:#c0392b">${esc(errMsg(e))}</p>`; return; }
     $('#bkList').innerHTML = found.length ? found.map((x, i) => { const q = x.q || {}; const key = x.set_id + ':' + x.idx;
       return `<label style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid #e4e4ea;border-radius:12px;cursor:pointer">
         <input type="checkbox" data-i="${i}" ${picked.has(key) ? 'checked' : ''} style="margin-top:4px">
         <div style="min-width:0"><div style="font-weight:700">${esc(q.type === 'shout' ? (q.word || '') : (q.text || ''))}</div>
-        <div style="font-size:12px;color:#888;margin-top:2px">${esc(TYPE_LABEL[q.type] || q.type)} | ${x.folder ? '📁 ' + esc(x.folder) + ' | ' : ''}${esc(x.set_title)} Q${x.idx + 1}${(q.choices || []).length && q.type !== 'ox' ? ' | ' + q.choices.map(esc).join(' / ') : ''}</div></div></label>`; }).join('')
-      : '<p style="color:#888">찾는 문제가 없어요.</p>';
+        <div style="font-size:12px;color:#888;margin-top:2px">${esc(TYPE_LABEL[q.type] || q.type)} | ${x.folder ? '📁 ' + esc(x.folder) + ' | ' : ''}${esc(x.set_title)}${x.bank ? '' : ' Q' + (x.idx + 1)}${(q.choices || []).length && q.type !== 'ox' ? ' | ' + q.choices.map(esc).join(' / ') : ''}</div></div>
+        ${x.bank ? `<span style="flex:1"></span><button class="btn small" data-del="${x.bank}" title="보관함에서 지우기">지우기</button>` : ''}</label>`; }).join('')
+      : `<p style="color:#888">${src === 'student' ? '보관한 학생 문제가 없어요. 수업 중 강사 화면 「✏️ 학생 문제」에서 💾 보관함에 저장을 눌러 모아요.' : '찾는 문제가 없어요.'}</p>`;
+    $('#bkList').querySelectorAll('button[data-del]').forEach(b => b.onclick = async e => {
+      e.preventDefault(); e.stopPropagation();
+      if (!confirm('이 문제를 보관함에서 지울까요? 이미 세트에 넣은 문제는 그대로 있어요.')) return;
+      try { await rpc('admin_quiz_bank_delete', { p_pin: pin, p_id: +b.dataset.del }); bankAll = null; picked.delete('bank:' + b.dataset.del); drawN(); search(); } catch (er) { toast(errMsg(er)); }
+    });
     $('#bkList').querySelectorAll('input[type=checkbox]').forEach(cb => cb.onchange = () => {
       const x = found[+cb.dataset.i], key = x.set_id + ':' + x.idx; cb.checked ? picked.set(key, x.q) : picked.delete(key); drawN();
     });
   };
+  const drawSrc = () => document.querySelectorAll('#bkSrc button').forEach(b => b.classList.toggle('primary', b.dataset.s === src));
+  document.querySelectorAll('#bkSrc button').forEach(b => b.onclick = () => { src = b.dataset.s; drawSrc(); search(); });
+  drawSrc();
   $('#bkQ').value = ''; $('#bkQ').oninput = () => { clearTimeout(tmr); tmr = setTimeout(search, 300); };
   $('#bkX').onclick = close; d.onclick = e => { if (e.target === d) close(); };
   $('#bkAdd').onclick = () => {
@@ -530,6 +549,7 @@ function cleanQ(q) {
   if (q.type === 'shout') { o.word = (q.word || '').replace(/\s+/g, ''); o.time = 0; o.score = scoreOf(q) === 'practice' ? 'practice' : 'normal'; }
   if (q.explanation && q.explanation.trim()) o.explanation = q.explanation.trim();
   if (q.img_prompt != null && String(q.img_prompt).trim()) o.img_prompt = String(q.img_prompt).trim();
+  if (q.by && String(q.by).trim()) o.by = String(q.by).trim();
   return o;
 }
 async function save() {

@@ -130,6 +130,7 @@
   .qcard { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; gap: 10px; align-items: flex-start; }
   .qcard .t { flex: 1; font-size: 16px; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
   .qcard .st { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); font-weight: 700; }
+  .qans { display: block; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--surface2); font-size: 15px; line-height: 1.5; white-space: pre-wrap; }
   .like { border: 1px solid var(--line); background: var(--surface2); color: var(--ink); border-radius: 999px; height: 34px; padding: 0 12px; font-weight: 800; cursor: pointer; white-space: nowrap; }
   .like.on { background: var(--accent); color: var(--accent-ink, #111); border-color: transparent; }
   .seg { display: flex; gap: 6px; }
@@ -348,6 +349,7 @@ async function loadQb() {
 function drawQbItems(list) {
   const box = $('#qbItems');
   box.innerHTML = list.length ? list.map(x => `<div class="qcard"><div class="t">${esc(x.text)}
+      ${x.answer ? `<span class="qans">💬 ${esc(x.answer)}</span>` : ''}
       ${x.status === 'pending' ? '<span class="st">⏳ 내 질문 | 선생님 확인 중</span>' : x.status === 'answered' ? '<span class="st">✔ 답변했어요</span>' : x.status === 'later' ? '<span class="st">⏭ 다음에 답해 줄게요</span>' : x.mine ? '<span class="st">내 질문</span>' : ''}</div>
       ${x.status !== 'pending' ? `<button class="like ${x.liked ? 'on' : ''}" data-id="${x.id}">👍 ${x.likes || ''}</button>` : ''}</div>`).join('')
     : '<div class="sub" style="text-align:center;padding:18px 0">아직 보이는 질문이 없어요. 첫 질문을 올려 볼까요?</div>';

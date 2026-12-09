@@ -208,6 +208,13 @@
   .qbigin { width: min(1100px, 90vw); background: var(--surface); color: var(--ink); border-radius: 24px; padding: 44px 52px; animation: pop .45s both; }
   .qbigt { font-size: clamp(28px, 4.2vw, 56px); font-weight: 800; line-height: 1.35; margin: 14px 0 18px; word-break: keep-all; overflow-wrap: anywhere; }
   .qbigl { color: var(--muted); font-weight: 700; font-size: 20px; }
+  .qbiga { font-size: clamp(20px, 2.6vw, 32px); line-height: 1.55; padding: 18px 22px; border-radius: 16px; background: var(--surface2, rgba(0,0,0,.06)); margin-bottom: 16px; white-space: pre-wrap; }
+  .qbiga.hidden { display: none; }
+  .simbox { border: 1px dashed var(--line); border-radius: 10px; padding: 10px 12px; font-size: 14px; display: grid; gap: 4px; }
+  .simbox b { font-size: 13px; }
+  .ansbox { display: grid; gap: 6px; }
+  .ansbox textarea { width: 100%; min-height: 70px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: inherit; padding: 10px; font: inherit; font-size: 15px; resize: vertical; }
+  .anstext { font-size: 15px; line-height: 1.5; padding: 8px 12px; border-left: 3px solid var(--accent); white-space: pre-wrap; }
   .qbacts { display: flex; gap: 10px; justify-content: flex-end; margin-top: 26px; }
   .sqbadge { font-size: 13px; font-weight: 800; padding: 4px 10px; border-radius: 999px; background: #ffe9a8; color: #5a4300; }
   .relayrow { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 4px 0 6px; }
@@ -250,9 +257,10 @@
 <div class="qmodal hidden" id="sqDlg"><div class="qbox panelbox">
   <div class="phead"><h3>✏️ 학생이 낸 문제</h3><label class="check sw"><input type="checkbox" id="sqOnOff"> 문제 받기</label><button class="btn ghost small" id="sqClose">닫기</button></div>
   <p class="hint" style="margin:0 0 10px">낸 사람 이름은 선생님만 봐요. 허용하면 화면에는 「친구가 낸 문제」로 나와요.</p>
+  <div class="tabs" id="sqTabs"><button data-t="now" class="on">이번 수업에서 낸 문제 <span id="sqNowN"></span></button><button data-t="bank">📦 학생 문제 보관함</button></div>
   <div class="plist2" id="sqList"></div>
 </div></div>
-<div class="qbig hidden" id="qbBig"><div class="qbigin"><div class="eyebrow">익명 질문</div><div class="qbigt" id="qbBigT"></div><div class="qbigl" id="qbBigL"></div>
+<div class="qbig hidden" id="qbBig"><div class="qbigin"><div class="eyebrow">익명 질문</div><div class="qbigt" id="qbBigT"></div><div class="qbiga hidden" id="qbBigA"></div><div class="qbigl" id="qbBigL"></div>
   <div class="qbacts"><button class="btn" id="qbBigDone">✔ 답변 완료</button><button class="btn ghost" id="qbBigX">닫기</button></div></div></div>
 <div class="qmodal hidden" id="pmDlg"><div class="qbox">
   <h3>참가자</h3>
@@ -670,7 +678,7 @@ async function openBonus() {
 
 
 /* ---------------- 질문함 / 학생 문제 ---------------- */
-let QB = [], SQ = [], qbTab = 'pending', qbTimer = null, qbBigId = null;
+let QB = [], SQ = [], BANK = null, qbTab = 'pending', sqTab = 'now', qbTimer = null, qbBigId = null, ansOpen = null, ansDraft = '', ansBank = null;
 function qbLive() { return !!(host && H && H.room.status !== 'ended'); }
 function drawQbBtns() {
   const on = qbLive();
@@ -693,11 +701,12 @@ async function qbPoll() {
     QB = a || []; SQ = b || [];
     if (newQ || newS) { try { S.join(); } catch (_) {} }
   } catch (_) {}
-  drawQbBtns(); drawQbList(); drawSqList();
+  drawQbBtns(); drawQbList(true); drawSqList(true);
   qbTimer = setTimeout(qbPoll, 4000);
 }
-function drawQbList() {
+function drawQbList(fromPoll) {
   if ($('#qbDlg').classList.contains('hidden')) return;
+  if (fromPoll && ansOpen != null) return;
   const cnt = s => QB.filter(x => x.status === s).length;
   $('#qbPN').textContent = cnt('pending') || ''; $('#qbSN').textContent = cnt('shown') || ''; $('#qbLN').textContent = cnt('later') || ''; $('#qbAN').textContent = cnt('answered') || '';
   const ST = H.room.settings;
@@ -710,26 +719,48 @@ function drawQbList() {
   if (qbTab === 'shown') list.sort((a, b) => b.likes - a.likes || b.id - a.id);
   $('#qbList').innerHTML = list.length ? list.map(x => `<div class="qitem">
       <div class="tx">${esc(x.text)}</div>
+      ${x.answer ? `<div class="anstext">💬 ${esc(x.answer)}</div>` : ''}
+      ${!x.answer && (x.similar || []).length ? `<div class="simbox"><b>🔁 비슷한 질문에 답한 적 있어요</b>${x.similar.map(m => `<div><span class="muted">「${esc(m.question)}」${m.set_title ? ' (' + esc(m.set_title) + ')' : ''}</span><br>💬 ${esc(m.answer)} <button class="btn small" data-load="${x.id}" data-bank="${m.id}">이 답 불러오기</button></div>`).join('')}</div>` : ''}
+      ${ansOpen === x.id ? `<div class="ansbox"><textarea id="ansT" maxlength="600" placeholder="학생들에게 보일 답을 적어요. 답변 모음에 남아서 다음에 비슷한 질문이 오면 불러올 수 있어요.">${esc(ansDraft)}</textarea>
+        <div class="acts"><button class="btn ghost" data-a="anscancel" data-id="${x.id}">취소</button><button class="btn primary" data-a="anssave" data-id="${x.id}">답 저장하고 보여 주기</button></div></div>` : ''}
       <div class="meta"><span class="who">${esc(x.who || '나간 학생')}</span>${x.likes ? `<span>👍 ${x.likes}</span>` : ''}<span style="flex:1"></span>
-        <span class="acts">${x.status === 'pending' ? `<button class="btn ghost" data-a="rejected" data-id="${x.id}">거절</button><button class="btn ghost" data-a="later" data-id="${x.id}">나중에</button><button class="btn primary" data-a="shown" data-id="${x.id}">허용</button>`
-          : x.status === 'shown' ? `<button class="btn ghost" data-a="rejected" data-id="${x.id}">숨기기</button><button class="btn ghost" data-a="later" data-id="${x.id}">나중에</button><button class="btn" data-a="big" data-id="${x.id}">크게 띄우기</button><button class="btn primary" data-a="answered" data-id="${x.id}">답변 완료</button>`
-          : x.status === 'later' ? `<button class="btn" data-a="big" data-id="${x.id}">크게 띄우기</button><button class="btn primary" data-a="answered" data-id="${x.id}">답변 완료</button>`
-          : `<button class="btn ghost" data-a="shown" data-id="${x.id}">다시 보이기</button>`}</span></div></div>`).join('')
+        <span class="acts">${x.status === 'pending' ? `<button class="btn ghost" data-a="rejected" data-id="${x.id}">거절</button><button class="btn ghost" data-a="later" data-id="${x.id}">나중에</button><button class="btn" data-a="ans" data-id="${x.id}">💬 답 적기</button><button class="btn primary" data-a="shown" data-id="${x.id}">허용</button>`
+          : x.status === 'shown' ? `<button class="btn ghost" data-a="rejected" data-id="${x.id}">숨기기</button><button class="btn ghost" data-a="later" data-id="${x.id}">나중에</button><button class="btn" data-a="big" data-id="${x.id}">크게 띄우기</button><button class="btn" data-a="ans" data-id="${x.id}">💬 답 적기</button><button class="btn primary" data-a="answered" data-id="${x.id}">답변 완료</button>`
+          : x.status === 'later' ? `<button class="btn" data-a="big" data-id="${x.id}">크게 띄우기</button><button class="btn" data-a="ans" data-id="${x.id}">💬 답 적기</button><button class="btn primary" data-a="answered" data-id="${x.id}">답변 완료</button>`
+          : `<button class="btn ghost" data-a="shown" data-id="${x.id}">다시 보이기</button><button class="btn" data-a="big" data-id="${x.id}">크게 띄우기</button><button class="btn" data-a="ans" data-id="${x.id}">💬 ${x.answer ? '답 고치기' : '답 적기'}</button>`}</span></div></div>`).join('')
     : `<div class="empty2">${qbTab === 'pending' ? (H.room.settings.qbox ? '새 질문을 기다리는 중이에요' : '질문 받기가 꺼져 있어요. 위에서 켜 주세요') : qbTab === 'shown' ? '허용한 질문이 없어요' : qbTab === 'later' ? '지금 답하기 어려운 질문을 여기에 모아 두면 수업 끝 보고서에 남아요' : '답변한 질문이 없어요'}</div>`;
+  $('#qbList').querySelectorAll('button[data-load]').forEach(b => b.onclick = () => {
+    const x = QB.find(y => y.id === +b.dataset.load), m = x && (x.similar || []).find(z => z.id === +b.dataset.bank);
+    if (!m) return; ansOpen = x.id; ansDraft = m.answer; ansBank = m.id; drawQbList(); const t = $('#ansT'); if (t) t.focus();
+  });
+  const ta = $('#ansT'); if (ta) ta.oninput = () => { ansDraft = ta.value; };
   $('#qbList').querySelectorAll('button[data-a]').forEach(b => b.onclick = async () => {
     const id = +b.dataset.id, a = b.dataset.a;
     if (a === 'big') return showBig(id);
+    if (a === 'ans') { const x = QB.find(y => y.id === id); ansOpen = id; ansDraft = (x && x.answer) || ''; ansBank = null; drawQbList(); const t = $('#ansT'); if (t) t.focus(); return; }
+    if (a === 'anscancel') { ansOpen = null; drawQbList(); return; }
+    if (a === 'anssave') {
+      const v = ($('#ansT').value || '').trim(); if (!v) return toast('답을 적어 주세요.');
+      try { QB = await rpc('host_answer_question', { p_token: host.token, p_qid: id, p_answer: v, p_bank: ansBank }) || []; ansOpen = null; ansBank = null; ping(); toast('답을 학생들에게 보여 주고 답변 모음에 남겼어요'); qbTab = 'answered'; drawQbList(); drawQbBtns(); }
+      catch (e) { toast(errMsg(e)); }
+      return;
+    }
     try { QB = await rpc('host_question_set', { p_token: host.token, p_qid: id, p_status: a }) || []; ping(); drawQbList(); drawQbBtns(); } catch (e) { toast(errMsg(e)); }
   });
 }
 function showBig(id) {
   const x = QB.find(y => y.id === id); if (!x) return;
   qbBigId = id; $('#qbBigT').textContent = x.text; $('#qbBigL').textContent = x.likes ? `👍 ${x.likes}명이 공감했어요` : '';
+  $('#qbBigA').textContent = x.answer ? '💬 ' + x.answer : ''; $('#qbBigA').classList.toggle('hidden', !x.answer);
   $('#qbDlg').classList.add('hidden'); $('#qbBig').classList.remove('hidden');
 }
-function drawSqList() {
+async function loadBank() { try { BANK = await rpc('host_quiz_bank', { p_token: host.token }) || []; } catch (e) { toast(errMsg(e)); BANK = []; } drawSqList(); }
+function drawSqList(fromPoll) {
   if ($('#sqDlg').classList.contains('hidden')) return;
   $('#sqOnOff').checked = !!H.room.settings.student_quiz;
+  document.querySelectorAll('#sqTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === sqTab));
+  $('#sqNowN').textContent = SQ.length || '';
+  if (sqTab === 'bank') { if (!fromPoll) drawBankList(); return; }
   const list = SQ;
   $('#sqList').innerHTML = list.length ? list.map(x => { const q = x.q || {}; const corr = (q.correct || [])[0];
     return `<div class="qitem" style="${x.status === 'added' ? 'opacity:.55' : ''}">
@@ -737,9 +768,13 @@ function drawSqList() {
       <div class="tx">${esc(q.text)}</div>
       <div class="chs">${(q.choices || []).map((c, i) => `<span class="${i === corr ? 'ok' : ''}">${i === corr ? '✔' : '-'} ${esc(c)}</span>`).join('')}</div>
       ${q.explanation ? `<div class="meta">해설: ${esc(q.explanation)}</div>` : ''}
-      ${x.status === 'pending' ? `<div class="acts"><button class="btn ghost" data-w="reject" data-id="${x.id}">거절</button><button class="btn" data-w="end" data-id="${x.id}">맨 끝에 넣기</button><button class="btn primary" data-w="next" data-id="${x.id}">다음 문제로 넣기</button></div>` : ''}
+      <div class="acts">${x.saved ? '<span class="hint" style="margin-right:auto">📦 보관함에 있어요</span>' : `<button class="btn ghost" data-save="${x.id}" style="margin-right:auto">💾 보관함에 저장</button>`}
+      ${x.status === 'pending' ? `<button class="btn ghost" data-w="reject" data-id="${x.id}">거절</button><button class="btn" data-w="end" data-id="${x.id}">맨 끝에 넣기</button><button class="btn primary" data-w="next" data-id="${x.id}">다음 문제로 넣기</button>` : ''}</div>
     </div>`; }).join('')
     : `<div class="empty2">${H.room.settings.student_quiz ? '학생이 낸 문제를 기다리는 중이에요' : '문제 받기가 꺼져 있어요. 위에서 켜 주세요'}</div>`;
+  $('#sqList').querySelectorAll('button[data-save]').forEach(b => b.onclick = async () => {
+    try { SQ = await rpc('host_save_student_quiz', { p_token: host.token, p_id: +b.dataset.save }) || []; BANK = null; toast('보관함에 저장했어요. 다른 반 수업에서 골라 넣을 수 있어요'); drawSqList(); } catch (e) { toast(errMsg(e)); }
+  });
   $('#sqList').querySelectorAll('button[data-w]').forEach(b => b.onclick = async () => {
     try {
       SQ = await rpc('host_add_student_quiz', { p_token: host.token, p_id: +b.dataset.id, p_where: b.dataset.w }) || [];
@@ -753,6 +788,7 @@ function bindQb() {
   $('#sqBtn').onclick = () => { $('#sqDlg').classList.remove('hidden'); drawSqList(); qbPoll(); };
   $('#qbClose').onclick = () => $('#qbDlg').classList.add('hidden');
   $('#sqClose').onclick = () => $('#sqDlg').classList.add('hidden');
+  document.querySelectorAll('#sqTabs button').forEach(b => b.onclick = () => { sqTab = b.dataset.t; if (sqTab === 'bank') BANK = null; drawSqList(); });
   document.querySelectorAll('#qbDlg .tabs button').forEach(b => b.onclick = () => { qbTab = b.dataset.t; drawQbList(); });
   $('#qbOnOff').onchange = async e => { await act('settings', { qbox: e.target.checked }); toast(e.target.checked ? '질문을 받아요' : '질문 받기를 껐어요'); drawQbList(); qbPoll(); };
   $('#sqOnOff').onchange = async e => { await act('settings', { student_quiz: e.target.checked }); toast(e.target.checked ? '학생 문제를 받아요' : '문제 받기를 껐어요'); drawSqList(); qbPoll(); };
@@ -766,6 +802,21 @@ function bindQb() {
 }
 bindQb();
 
+function drawBankList() {
+  if (BANK == null) { $('#sqList').innerHTML = '<div class="empty2">불러오는 중…</div>'; loadBank(); return; }
+  $('#sqList').innerHTML = BANK.length ? BANK.map(x => { const q = x.q || {}; const corr = (q.correct || [])[0];
+    return `<div class="qitem" style="${x.used ? 'opacity:.55' : ''}">
+      <div class="meta"><span class="who">${esc(x.who || '학생')}</span><span>${q.type === 'ox' ? 'OX' : '객관식'}</span><span>${x.same ? '이 세트' : '📁 ' + esc(x.set_title || '')}</span>${x.used ? '<span>✔ 이번 수업에 넣었어요</span>' : ''}</div>
+      <div class="tx">${esc(q.text)}</div>
+      <div class="chs">${(q.choices || []).map((c, i) => `<span class="${i === corr ? 'ok' : ''}">${i === corr ? '✔' : '-'} ${esc(c)}</span>`).join('')}</div>
+      <div class="acts"><button class="btn" data-bw="end" data-id="${x.id}">맨 끝에 넣기</button><button class="btn primary" data-bw="next" data-id="${x.id}">다음 문제로 넣기</button></div>
+    </div>`; }).join('')
+    : '<div class="empty2">보관한 학생 문제가 없어요. 「이번 수업에서 낸 문제」에서 💾 보관함에 저장을 눌러 모아요</div>';
+  $('#sqList').querySelectorAll('button[data-bw]').forEach(b => b.onclick = async () => {
+    try { BANK = await rpc('host_add_bank_quiz', { p_token: host.token, p_bank: +b.dataset.id, p_where: b.dataset.bw }) || []; toast(b.dataset.bw === 'next' ? '다음 문제로 넣었어요' : '맨 끝에 넣었어요'); drawBankList(); load(); }
+    catch (e) { toast(errMsg(e)); }
+  });
+}
 /* ---------------- 릴레이 차례 ---------------- */
 async function drawRelay() {
   const el = document.getElementById('relayRow'); if (!el) return;
