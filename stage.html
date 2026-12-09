@@ -66,10 +66,42 @@
   .timer { font-family: var(--font-head); font-size: 48px; color: var(--accent); min-width: 80px; text-align: center; }
   .gate { width: min(380px, 92vw); padding: 28px; }
   .gate input { width: 100%; font-size: 22px; letter-spacing: .25em; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface2); color: var(--ink); margin: 12px 0; }
+  .wov { position: fixed; inset: 0; background: rgba(0,0,0,.72); z-index: 60; display: flex; align-items: center; justify-content: center; }
+  .wov.hidden { display: none; }
+  .wbox { display: grid; grid-template-columns: 260px 1fr; gap: 26px; background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 24px; width: min(1100px, 96vw); max-height: 94vh; }
+  .wside { display: flex; flex-direction: column; gap: 12px; }
+  .wside textarea { width: 100%; border-radius: 12px; border: 1px solid var(--line); background: var(--surface2); color: var(--ink); padding: 10px; font: inherit; font-size: 15px; resize: vertical; }
+  .wside .sp { flex: 1; }
+  .wmain { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .wwrap { position: relative; width: min(62vh, 560px); aspect-ratio: 1; }
+  .wptr { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font-size: 40px; color: var(--accent); z-index: 2; filter: drop-shadow(0 2px 4px rgba(0,0,0,.5)); }
+  #wSvg { width: 100%; height: 100%; transition: transform 4.6s cubic-bezier(.12,.75,.1,1); }
+  #wSvg text { font-family: var(--font-head); font-weight: 700; fill: #fff; paint-order: stroke; stroke: rgba(0,0,0,.35); stroke-width: 3px; }
+  .wres { min-height: 64px; font-family: var(--font-head); font-size: 52px; text-align: center; }
+  .wres.pop { animation: pop .6s both; }
 </style>
 </head>
 <body>
-<header class="bar"><span class="t" id="ttl">🎤 대면 퀴즈</span><span class="sp"></span><div class="mini" id="mini"></div></header>
+<header class="bar"><span class="t" id="ttl">🎤 대면 퀴즈</span><span class="sp"></span><div class="mini" id="mini"></div><button class="btn small" id="wheelBtn" style="margin-left:8px">🎡 돌림판</button></header>
+<div id="wheel" class="wov hidden">
+  <div class="wbox">
+    <div class="wside">
+      <div class="opt" id="wMode"><button data-v="team">조</button><button data-v="name">이름</button></div>
+      <div id="wNames" class="hidden">
+        <textarea id="wList" rows="9" placeholder="한 줄에 한 명씩"></textarea>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><select id="wRoster" class="input" style="flex:1;min-width:0"><option value="">저장된 반 명단 불러오기</option></select></div>
+      </div>
+      <label class="hint" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="wDrop"> 뽑힌 사람은 다음에서 빼기</label>
+      <span class="sp"></span>
+      <button class="btn ghost" id="wClose">닫기</button>
+    </div>
+    <div class="wmain">
+      <div class="wwrap"><div class="wptr">▼</div><svg id="wSvg" viewBox="0 0 400 400"></svg></div>
+      <div class="wres" id="wRes"></div>
+      <button class="btn primary big" id="wSpin">돌리기</button>
+    </div>
+  </div>
+</div>
 <main id="main"></main>
 <div class="controls" id="controls"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -244,6 +276,58 @@ function viewEnd() {
   $('#brd').onclick = () => { G.back = 'end'; G.phase = 'board'; render(); $('#nx').textContent = '최종 결과'; $('#nx').onclick = () => { G.phase = 'end'; render(); }; };
   $('#again').onclick = () => { localStorage.removeItem(KEY); G = null; mini(); setupView(); };
 }
+/* ---------- 🎡 돌림판 ---------- */
+let wMode = 'team', wRot = 0, wItems = [], spinning = false;
+const WKEY = 'ql_stage_names';
+function wheelItems() {
+  if (wMode === 'team') return G ? G.teams.map((t, i) => ({ label: t.name, color: color(i) })) : Array.from({ length: 4 }, (_, i) => ({ label: (i + 1) + '조', color: color(i) }));
+  return $('#wList').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean).map((l, i) => ({ label: l, color: `var(--k${i % 6})` }));
+}
+function drawWheel() {
+  wItems = wheelItems(); const n = wItems.length, svg = $('#wSvg');
+  if (!n) { svg.innerHTML = '<text x="200" y="205" text-anchor="middle" font-size="22" style="fill:var(--muted);stroke:none">이름을 넣어 주세요</text>'; return; }
+  const a = 360 / n, R = 196, rad = d => (d - 90) * Math.PI / 180;
+  const fs = Math.max(12, Math.min(34, 260 / Math.max(n, 4)));
+  svg.innerHTML = wItems.map((it, i) => {
+    const a0 = i * a, a1 = (i + 1) * a, large = a > 180 ? 1 : 0;
+    const p = n === 1 ? `<circle cx="200" cy="200" r="${R}" style="fill:${it.color}"/>` :
+      `<path d="M200,200 L${200 + R * Math.cos(rad(a0))},${200 + R * Math.sin(rad(a0))} A${R},${R} 0 ${large} 1 ${200 + R * Math.cos(rad(a1))},${200 + R * Math.sin(rad(a1))} Z" style="fill:${it.color}" stroke="rgba(0,0,0,.15)"/>`;
+    const mid = a0 + a / 2, tx = 200 + 120 * Math.cos(rad(mid)), ty = 200 + 120 * Math.sin(rad(mid));
+    const lab = it.label.length > 8 ? it.label.slice(0, 8) + '…' : it.label;
+    return p + `<text x="${tx}" y="${ty}" font-size="${fs}" text-anchor="middle" dominant-baseline="middle" transform="rotate(${mid} ${tx} ${ty})">${esc(lab)}</text>`;
+  }).join('') + '<circle cx="200" cy="200" r="26" style="fill:var(--surface)" stroke="rgba(0,0,0,.2)"/>';
+}
+function openWheel() {
+  $('#wheel').classList.remove('hidden');
+  if (!$('#wList').value) $('#wList').value = localStorage.getItem(WKEY) || '';
+  $('#wMode').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === wMode));
+  $('#wNames').classList.toggle('hidden', wMode !== 'name');
+  $('#wRes').textContent = ''; drawWheel();
+  if (tok && $('#wRoster').options.length === 1) rpc('admin_list_rosters', { p_pin: tok }).then(list => {
+    (list || []).forEach(r => { const o = document.createElement('option'); o.value = r.names; o.textContent = r.title; $('#wRoster').appendChild(o); });
+  }).catch(() => {});
+}
+$('#wheelBtn').onclick = openWheel;
+$('#wClose').onclick = () => $('#wheel').classList.add('hidden');
+$('#wMode').querySelectorAll('button').forEach(b => b.onclick = () => { wMode = b.dataset.v; openWheel(); });
+$('#wList').oninput = () => { localStorage.setItem(WKEY, $('#wList').value); drawWheel(); };
+$('#wRoster').onchange = e => { if (!e.target.value) return; $('#wList').value = e.target.value.split(/\r?\n/).map(l => l.replace(/^\s*([0-9]+\s*[-.)번]?\s*)+/, '').trim()).filter(Boolean).join('\n'); $('#wList').oninput(); e.target.value = ''; };
+$('#wSpin').onclick = () => {
+  if (spinning || !wItems.length) return;
+  spinning = true; $('#wRes').textContent = ''; $('#wRes').classList.remove('pop');
+  const n = wItems.length, a = 360 / n, pick = Math.floor(Math.random() * n);
+  const target = 360 - (pick * a + a * (0.2 + Math.random() * 0.6));     // 고른 칸이 위 화살표에 오게
+  wRot += 360 * 6 + ((target - (wRot % 360)) + 360) % 360;
+  $('#wSvg').style.transform = `rotate(${wRot}deg)`; S.whoosh(); S.drumroll && S.drumroll(4.2);
+  setTimeout(() => {
+    spinning = false; const it = wItems[pick];
+    $('#wRes').textContent = '🎉 ' + it.label; $('#wRes').classList.add('pop'); S.fanfare(); QL.confetti(70);
+    if ($('#wDrop').checked && wMode === 'name') {
+      const lines = $('#wList').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean); lines.splice(pick, 1);
+      setTimeout(() => { $('#wList').value = lines.join('\n'); localStorage.setItem(WKEY, $('#wList').value); wRot = 0; $('#wSvg').style.transition = 'none'; $('#wSvg').style.transform = 'rotate(0deg)'; drawWheel(); requestAnimationFrame(() => $('#wSvg').style.transition = ''); }, 1800);
+    }
+  }, 4700);
+};
 setupView();
 </script>
 </body>
