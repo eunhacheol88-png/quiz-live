@@ -1,0 +1,20 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>그림 받기</title></head>
+<body style="font-family:sans-serif;padding:20px">그림을 받는 중이에요. 이 창은 저절로 닫혀요.
+<script>
+window.addEventListener('message', async (e) => {
+  if (e.origin !== 'https://gemini.google.com') return;
+  const m = e.data || {};
+  if (m.t !== 'drop') return;
+  let res;
+  try {
+    const r = await fetch('https://wogldvnngptlkplevjqu.supabase.co/functions/v1/img-drop', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: m.key, name: m.name, data: m.data })
+    });
+    res = r.status + ' ' + (await r.text());
+  } catch (err) { res = 'ERR ' + err; }
+  e.source.postMessage({ t: 'dropped', name: m.name, res }, e.origin);
+  document.body.textContent = res;
+});
+if (window.opener) window.opener.postMessage({ t: 'ready' }, 'https://gemini.google.com');
+</script></body></html>
