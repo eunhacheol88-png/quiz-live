@@ -321,7 +321,7 @@ async function openQa() {
     d = document.createElement('div'); d.id = 'qaDlg';
     d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:99';
     d.innerHTML = `<div style="background:#fff;color:#1d1d1f;border-radius:16px;padding:22px;width:min(760px,94vw);max-height:88vh;display:flex;flex-direction:column;gap:10px">
-      <div style="display:flex;align-items:center;gap:10px"><h3 style="margin:0;font-size:20px">💬 답변 모음</h3><span style="flex:1"></span><button class="btn small" id="qaX">닫기</button></div>
+      <div style="display:flex;align-items:center;gap:10px"><h3 style="margin:0;font-size:20px">💬 답변 모음</h3><span style="flex:1"></span><button class="btn small" id="qaXl">📥 엑셀로 받기</button><button class="btn small" id="qaX">닫기</button></div>
       <p style="margin:0;color:#666;font-size:14px">수업 중 질문함에서 적은 답이 모여요. 비슷한 질문이 오면 강사 화면에서 이 답을 불러와요. 고친 답은 다음부터 바로 쓰여요.</p>
       <input class="input" id="qaQ" placeholder="🔍 질문이나 답으로 찾기">
       <div id="qaList" style="overflow:auto;display:grid;gap:8px;min-height:200px"></div></div>`;
@@ -349,6 +349,14 @@ async function openQa() {
       try { await rpc('admin_qa_save', { p_pin: pin, p_id: +b.dataset.del, p_answer: '' }); all = all.filter(y => y.id !== +b.dataset.del); draw(); toast('지웠어요'); } catch (e) { toast(errMsg(e)); }
     });
   };
+  $('#qaXl').onclick = () => {
+    if (!all.length) return toast('받을 답이 없어요.');
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet([['질문', '답', '수업(세트)', '불러온 횟수', '날짜'], ...all.map(x => [x.question, x.answer, x.set_title || '', x.uses || 0, (x.at || '').slice(0, 10)])]);
+    ws['!cols'] = [50, 70, 24, 10, 12].map(w => ({ wch: w }));
+    XLSX.utils.book_append_sheet(wb, ws, '답변 모음');
+    XLSX.writeFile(wb, '답변모음_' + new Date().toISOString().slice(0, 10) + '.xlsx');
+  };
   $('#qaX').onclick = close; d.onclick = e => { if (e.target === d) close(); };
   $('#qaQ').value = ''; $('#qaQ').oninput = draw;
   $('#qaList').innerHTML = '<p style="color:#888">불러오는 중…</p>';
@@ -362,7 +370,7 @@ async function openBank() {
     d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:99';
     d.innerHTML = `<div style="background:#fff;color:#1d1d1f;border-radius:16px;padding:22px;width:min(760px,94vw);max-height:88vh;display:flex;flex-direction:column;gap:10px">
       <div style="display:flex;align-items:center;gap:10px"><h3 style="margin:0;font-size:20px">📥 문제 가져오기</h3><span style="flex:1"></span><button class="btn small" id="bkX">닫기</button></div>
-      <div style="display:flex;gap:6px" id="bkSrc"><button class="btn small primary" data-s="sets">다른 세트</button><button class="btn small" data-s="student">📦 학생 문제 보관함</button></div>
+      <div style="display:flex;gap:6px" id="bkSrc"><button class="btn small primary" data-s="sets">다른 세트</button><button class="btn small" data-s="student">📦 학생 문제 보관함</button><span style="flex:1"></span><button class="btn small hidden" id="bkXl">📥 보관함 엑셀로 받기</button></div>
       <input class="input" id="bkQ" placeholder="문제 글, 보기, 세트 이름으로 찾기 (비우면 최근 문제)">
       <div id="bkList" style="overflow:auto;display:grid;gap:6px;min-height:200px"></div>
       <div style="display:flex;align-items:center;gap:10px"><span id="bkN" style="color:#666;font-weight:700"></span><span style="flex:1"></span><button class="btn primary" id="bkAdd">선택한 문제 넣기</button></div></div>`;
@@ -401,8 +409,19 @@ async function openBank() {
       const x = found[+cb.dataset.i], key = x.set_id + ':' + x.idx; cb.checked ? picked.set(key, x.q) : picked.delete(key); drawN();
     });
   };
-  const drawSrc = () => document.querySelectorAll('#bkSrc button').forEach(b => b.classList.toggle('primary', b.dataset.s === src));
-  document.querySelectorAll('#bkSrc button').forEach(b => b.onclick = () => { src = b.dataset.s; drawSrc(); search(); });
+  const drawSrc = () => { document.querySelectorAll('#bkSrc button[data-s]').forEach(b => b.classList.toggle('primary', b.dataset.s === src)); $('#bkXl').classList.toggle('hidden', src !== 'student'); };
+  $('#bkXl').onclick = async () => {
+    try { if (!bankAll) bankAll = await rpc('admin_quiz_bank', { p_pin: pin }) || []; } catch (e) { return toast(errMsg(e)); }
+    if (!bankAll.length) return toast('보관한 학생 문제가 없어요.');
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet([[...XL_HEAD, '낸 학생', '처음 나온 수업'], ...bankAll.map(b => [...qToRow(b.q || {}), b.who || '', b.set_title || ''])]);
+    ws['!cols'] = [8, 44, 18, 18, 18, 18, 12, 8, 36, 10, 30, 10, 30, 12, 24].map(w => ({ wch: w }));
+    XLSX.utils.book_append_sheet(wb, ws, '퀴즈');
+    const g = XLSX.utils.aoa_to_sheet([...XL_GUIDE, [''], ['이 파일을 그대로 문제 만들기 화면에 올리면 학생 문제로 새 퀴즈 세트가 만들어져요. 필요 없는 줄은 지우고 올리세요.']]); g['!cols'] = [{ wch: 90 }];
+    XLSX.utils.book_append_sheet(wb, g, '쓰는 방법');
+    XLSX.writeFile(wb, '학생문제보관함_' + new Date().toISOString().slice(0, 10) + '.xlsx');
+  };
+  document.querySelectorAll('#bkSrc button[data-s]').forEach(b => b.onclick = () => { src = b.dataset.s; drawSrc(); search(); });
   drawSrc();
   $('#bkQ').value = ''; $('#bkQ').oninput = () => { clearTimeout(tmr); tmr = setTimeout(search, 300); };
   $('#bkX').onclick = close; d.onclick = e => { if (e.target === d) close(); };
@@ -629,6 +648,7 @@ function rowToQ(cells) {
   if (/^https?:\/\//.test(c[10] || '')) q.image = c[10];
   if (/^(끄기|x|n|no|아니오|0|off)$/i.test(c[11] || '')) q.rank = false;
   if (c[12]) q.img_prompt = c[12];
+  if (c[13]) q.by = String(c[13]).trim();
   return q;
 }
 // ---------- 엑셀 ----------
