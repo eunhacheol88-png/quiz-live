@@ -6,7 +6,7 @@
 'use strict';
 if(document.__rec) return; document.__rec = 1;
 var BASE = window.__REC_BASE || 'https://eunhacheol88-png.github.io/quiz-live/rec/';
-var VER = '2';
+var VER = '3';
 var SB = {url:window.__REC_SB || 'https://wogldvnngptlkplevjqu.supabase.co', key:'sb_publishable_in3H9gsMNCuAYjLQiWfQag_BbgIJkFa'};
 var ME = Math.random().toString(36).slice(2);
 var bc; try{ bc = new BroadcastChannel('rec_addon'); }catch(e){ bc = null; }
@@ -84,7 +84,7 @@ var UICSS = [
 "@font-face{font-family:'Paperlogy';src:url('https://cdn.jsdelivr.net/gh/projectnoonnu/2408-3@1.0/Paperlogy-8ExtraBold.woff2') format('woff2');font-weight:800;font-display:swap}",
 '*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:Paperlogy,"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif;color:#1C1C1E;word-break:keep-all;letter-spacing:-.2px}',
 '.r-box{position:absolute;overflow:hidden;background:#111}.r-box>.r-stg{position:absolute;left:0;top:0;width:1600px;height:900px;transform-origin:0 0;overflow:hidden;background:#fff}',
-'.r-rsb{position:absolute;left:0;right:0;bottom:0;height:86px;background:rgba(255,255,255,.96);border-top:1px solid #E0E2E8;display:flex;align-items:center;gap:12px;padding:0 26px;z-index:40;box-shadow:0 -8px 24px rgba(5,0,56,.06)}.r-rsb .r-lb{color:#4262FF;font-weight:800;font-size:20px;letter-spacing:3px}.r-rsb .r-t{background:#F7F8FA;border:1px solid #E0E2E8;border-radius:999px;padding:6px 18px;font-size:24px;font-weight:600;display:flex;gap:10px;align-items:center}.r-rsb .r-t b{color:#1C1C1E;font-size:30px;font-weight:800}',
+'.r-rsb{position:absolute;left:0;right:0;bottom:0;min-height:86px;background:rgba(255,255,255,.96);border-top:1px solid #E0E2E8;display:flex;align-items:center;gap:12px;padding:12px 26px;z-index:40;box-shadow:0 -8px 24px rgba(5,0,56,.06)}.r-rsb .r-lb{color:#4262FF;font-weight:800;font-size:20px;letter-spacing:3px}.r-rsb .r-ts{flex:1;display:grid;gap:10px}.r-rsb.r-many .r-t{font-size:18px;padding:4px 14px}.r-rsb.r-many .r-t b{font-size:22px}.r-rsb .r-t{justify-content:space-between;min-width:0;white-space:nowrap;background:#F7F8FA;border:1px solid #E0E2E8;border-radius:999px;padding:6px 18px;font-size:24px;font-weight:600;display:flex;gap:10px;align-items:center}.r-rsb .r-t b{color:#1C1C1E;font-size:30px;font-weight:800}',
 '.r-pres{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr);grid-template-rows:auto minmax(0,1fr) auto;background:#F7F8FA}',
 '.r-ptop{grid-column:1/3;display:flex;align-items:center;gap:8px;padding:10px 16px;background:#fff;border-bottom:1px solid #E0E2E8;flex-wrap:wrap}.r-ptop b{font-size:17px;font-weight:800}.r-ptop .r-sp{flex:1}',
 '.r-btn{font:inherit;font-weight:600;font-size:14px;height:40px;padding:0 16px;border-radius:999px;border:1px solid #E0E2E8;background:#fff;color:#1C1C1E;cursor:pointer;transition:background .15s}.r-btn:hover{background:#F7F8FA}.r-btn.r-o,.r-btn.r-k{background:#1C1C1E;color:#fff;border-color:#1C1C1E}.r-btn.r-o:hover,.r-btn.r-k:hover{background:#2C2C34}.r-btn.r-y{background:#FFD02F;border-color:#FFD02F}',
@@ -108,7 +108,7 @@ function putSlide(box, s, step){ if(!box) return; var stg = box.querySelector('.
   stg.innerHTML = slideHTML(s); if(s) LIB.applyStep(stg, s, step); fitBox(box); }
 function fitBox(box){ var stg = box.querySelector('.r-stg'); if(!stg) return; var W = box.clientWidth, H = box.clientHeight; var k = Math.min(W / 1600, H / 900); stg.style.transform = 'translate(' + (W - 1600 * k) / 2 + 'px,' + (H - 900 * k) / 2 + 'px) scale(' + k + ')'; stg._k = k; }
 function fitAll(){ var d = D(); if(!d) return; Array.prototype.forEach.call(d.querySelectorAll('.r-box'), fitBox); }
-function sbHTML(){ if(!ST.sb || !LIB) return ''; var T = LIB.teams(); return '<div class="r-rsb"><span class="r-lb">SCORE</span>' + T.map(function(t, i){ return '<span class="r-t">' + esc(t) + '<b>' + (ST.scores[i] || 0) + '</b></span>'; }).join('') + '</div>'; }
+function sbHTML(){ if(!ST.sb || !LIB) return ''; var T = LIB.teams(); var n = T.length, mx = n > 12 ? 8 : 6, c = Math.max(1, Math.ceil(n / Math.ceil(n / mx))); return '<div class="r-rsb' + (n > 6 ? ' r-many' : '') + '"><span class="r-lb">SCORE</span><div class="r-ts" style="grid-template-columns:repeat(' + c + ',minmax(0,1fr))">' + T.map(function(t, i){ return '<span class="r-t">' + esc(t) + '<b>' + (ST.scores[i] || 0) + '</b></span>'; }).join('') + '</div></div>'; }
 
 function draw(){
   if(!ST.open || (!isCtl && !ST.mod)){ killIfr(); return; }
