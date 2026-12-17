@@ -140,7 +140,7 @@ async function gate() {
       <label class="check" style="display:flex;gap:8px;margin-top:12px;font-weight:600"><input type="checkbox" id="rem"> 이 기기에서 기억하기</label>
       <button class="btn primary big" id="go" style="width:100%;margin-top:14px">들어가기</button>`
     : `<h1 class="head">강사 PIN 만들기</h1>
-      <p style="color:#666">처음 한 번만 만들어요. 문제 만들기와 강사 진행 화면에 들어갈 때 써요. 학생에게는 알려주지 마세요.</p>
+      <p style="color:#666">처음 한 번만 만들어요. 문제 만들기와 강사 진행 화면에 들어갈 때 써요. 교육생에게는 알려주지 마세요.</p>
       <input class="input" id="p1" type="password" inputmode="numeric" placeholder="PIN (6자리 이상)">
       <input class="input" id="p2" type="password" inputmode="numeric" placeholder="한 번 더" style="margin-top:8px">
       <label class="check" style="display:flex;gap:8px;margin-top:12px;font-weight:600"><input type="checkbox" id="rem"> 이 기기에서 기억하기</label>
@@ -370,7 +370,7 @@ async function openBank() {
     d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:99';
     d.innerHTML = `<div style="background:#fff;color:#1d1d1f;border-radius:16px;padding:22px;width:min(760px,94vw);max-height:88vh;display:flex;flex-direction:column;gap:10px">
       <div style="display:flex;align-items:center;gap:10px"><h3 style="margin:0;font-size:20px">📥 문제 가져오기</h3><span style="flex:1"></span><button class="btn small" id="bkX">닫기</button></div>
-      <div style="display:flex;gap:6px" id="bkSrc"><button class="btn small primary" data-s="sets">다른 세트</button><button class="btn small" data-s="student">📦 학생 문제 보관함</button><span style="flex:1"></span><button class="btn small hidden" id="bkXl">📥 보관함 엑셀로 받기</button></div>
+      <div style="display:flex;gap:6px" id="bkSrc"><button class="btn small primary" data-s="sets">다른 세트</button><button class="btn small" data-s="student">📦 교육생 문제 보관함</button><span style="flex:1"></span><button class="btn small hidden" id="bkXl">📥 보관함 엑셀로 받기</button></div>
       <input class="input" id="bkQ" placeholder="문제 글, 보기, 세트 이름으로 찾기 (비우면 최근 문제)">
       <div id="bkList" style="overflow:auto;display:grid;gap:6px;min-height:200px"></div>
       <div style="display:flex;align-items:center;gap:10px"><span id="bkN" style="color:#666;font-weight:700"></span><span style="flex:1"></span><button class="btn primary" id="bkAdd">선택한 문제 넣기</button></div></div>`;
@@ -386,7 +386,7 @@ async function openBank() {
       if (src === 'student') {
         if (!bankAll) bankAll = await rpc('admin_quiz_bank', { p_pin: pin }) || [];
         const kw = $('#bkQ').value.trim().toLowerCase();
-        found = bankAll.map(b => ({ set_id: 'bank', idx: b.id, set_title: (b.set_title || '') + ' | 낸 학생 ' + (b.who || ''), q: Object.assign({}, b.q, { by: b.who || '학생' }), bank: b.id }))
+        found = bankAll.map(b => ({ set_id: 'bank', idx: b.id, set_title: (b.set_title || '') + ' | 낸 교육생 ' + (b.who || ''), q: Object.assign({}, b.q, { by: b.who || '교육생' }), bank: b.id }))
           .filter(x => !kw || JSON.stringify(x).toLowerCase().includes(kw));
       } else {
         found = await rpc('admin_search_questions', { p_pin: pin, p_q: $('#bkQ').value }) || [];
@@ -399,7 +399,7 @@ async function openBank() {
         <div style="min-width:0"><div style="font-weight:700">${esc(q.type === 'shout' ? (q.word || '') : (q.text || ''))}</div>
         <div style="font-size:12px;color:#888;margin-top:2px">${esc(TYPE_LABEL[q.type] || q.type)} | ${x.folder ? '📁 ' + esc(x.folder) + ' | ' : ''}${esc(x.set_title)}${x.bank ? '' : ' Q' + (x.idx + 1)}${(q.choices || []).length && q.type !== 'ox' ? ' | ' + q.choices.map(esc).join(' / ') : ''}</div></div>
         ${x.bank ? `<span style="flex:1"></span><button class="btn small" data-del="${x.bank}" title="보관함에서 지우기">지우기</button>` : ''}</label>`; }).join('')
-      : `<p style="color:#888">${src === 'student' ? '보관한 학생 문제가 없어요. 수업 중 강사 화면 「✏️ 학생 문제」에서 💾 보관함에 저장을 눌러 모아요.' : '찾는 문제가 없어요.'}</p>`;
+      : `<p style="color:#888">${src === 'student' ? '보관한 교육생 문제가 없어요. 수업 중 강사 화면 「✏️ 교육생 문제」에서 💾 보관함에 저장을 눌러 모아요.' : '찾는 문제가 없어요.'}</p>`;
     $('#bkList').querySelectorAll('button[data-del]').forEach(b => b.onclick = async e => {
       e.preventDefault(); e.stopPropagation();
       if (!confirm('이 문제를 보관함에서 지울까요? 이미 세트에 넣은 문제는 그대로 있어요.')) return;
@@ -412,14 +412,14 @@ async function openBank() {
   const drawSrc = () => { document.querySelectorAll('#bkSrc button[data-s]').forEach(b => b.classList.toggle('primary', b.dataset.s === src)); $('#bkXl').classList.toggle('hidden', src !== 'student'); };
   $('#bkXl').onclick = async () => {
     try { if (!bankAll) bankAll = await rpc('admin_quiz_bank', { p_pin: pin }) || []; } catch (e) { return toast(errMsg(e)); }
-    if (!bankAll.length) return toast('보관한 학생 문제가 없어요.');
+    if (!bankAll.length) return toast('보관한 교육생 문제가 없어요.');
     const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.aoa_to_sheet([[...XL_HEAD, '낸 학생', '처음 나온 수업'], ...bankAll.map(b => [...qToRow(b.q || {}), b.who || '', b.set_title || ''])]);
+    const ws = XLSX.utils.aoa_to_sheet([[...XL_HEAD, '낸 교육생', '처음 나온 수업'], ...bankAll.map(b => [...qToRow(b.q || {}), b.who || '', b.set_title || ''])]);
     ws['!cols'] = [8, 44, 18, 18, 18, 18, 12, 8, 36, 10, 30, 10, 30, 12, 24].map(w => ({ wch: w }));
     XLSX.utils.book_append_sheet(wb, ws, '퀴즈');
-    const g = XLSX.utils.aoa_to_sheet([...XL_GUIDE, [''], ['이 파일을 그대로 문제 만들기 화면에 올리면 학생 문제로 새 퀴즈 세트가 만들어져요. 필요 없는 줄은 지우고 올리세요.']]); g['!cols'] = [{ wch: 90 }];
+    const g = XLSX.utils.aoa_to_sheet([...XL_GUIDE, [''], ['이 파일을 그대로 문제 만들기 화면에 올리면 교육생 문제로 새 퀴즈 세트가 만들어져요. 필요 없는 줄은 지우고 올리세요.']]); g['!cols'] = [{ wch: 90 }];
     XLSX.utils.book_append_sheet(wb, g, '쓰는 방법');
-    XLSX.writeFile(wb, '학생문제보관함_' + new Date().toISOString().slice(0, 10) + '.xlsx');
+    XLSX.writeFile(wb, '교육생문제보관함_' + new Date().toISOString().slice(0, 10) + '.xlsx');
   };
   document.querySelectorAll('#bkSrc button[data-s]').forEach(b => b.onclick = () => { src = b.dataset.s; drawSrc(); search(); });
   drawSrc();

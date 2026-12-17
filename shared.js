@@ -47,7 +47,7 @@ window.QL = (function () {
 
   const THEMES = {
     basic: { label: '쇼형', desc: '검정 무대에 굵은 제목, 긴장감 있는 퀴즈쇼' },
-    kids: { label: '학생용', desc: '따뜻한 종이색, 둥근 글꼴, 축하 효과' },
+    kids: { label: '어린이.청소년용', desc: '따뜻한 종이색, 둥근 글꼴, 축하 효과' },
     corp: { label: '기업용', desc: '흰 바탕, 얇은 선, 정돈된 화면' }
   };
   const TEAM_NAMES = ['빨강팀', '파랑팀', '노랑팀', '초록팀', '보라팀', '주황팀'];
@@ -126,6 +126,13 @@ window.QL = (function () {
     return chars.map((_, i) => chars.map((c, j) => ({ c, hi: i === j })));
   }
 
-  return { sb, rpc, errMsg, THEMES, TEAM_NAMES, TEAM_COLORS, SHAPES, TYPE_LABEL, SCALE_LABELS, PHONE_VIEW, shoutRows,
+  // 얼굴 꾸미기를 끈 수업: 얼굴 그림 대신 이름 첫 글자 동그라미
+  function initialBadge(name, size) {
+    const t = String(name || '?').trim(); const ch = Array.from(t)[0] || '?';
+    let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) % 360;
+    return `<span class="ini" style="display:inline-grid;place-items:center;width:${size}px;height:${size}px;border-radius:50%;background:hsl(${h} 55% 88%);color:hsl(${h} 45% 30%);font-weight:800;font-size:${Math.round(size * 0.46)}px;line-height:1;flex:none">${esc(ch)}</span>`;
+  }
+
+  return { sb, rpc, errMsg, THEMES, initialBadge, TEAM_NAMES, TEAM_COLORS, SHAPES, TYPE_LABEL, SCALE_LABELS, PHONE_VIEW, shoutRows,
            applyTheme, esc, $, $all, toast, confetti, uploadImage, baseUrl };
 })();

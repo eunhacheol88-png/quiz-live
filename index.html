@@ -403,11 +403,14 @@ $('#sqSend').onclick = async () => {
 
 /* ---------------- 화면 ---------------- */
 const view = () => ((S.room.theme || {}).phone_view) || 'full';
+const avOn = () => (S && S.room && (S.room.theme || {}).avatar) !== false;
+const myFace = n => avOn() ? QLAvatar.svg(myAv, n) : QL.initialBadge(S.me.nickname, n);
+const faceOf = (p, n) => avOn() ? QLAvatar.svg(p.avatar, n) : QL.initialBadge(p.nickname, n);
 function topbar() {
   $('#topbar').classList.remove('hidden');
   const t = S.me.team;
   if (!myAv) { myAv = QLAvatar.norm(S.me.avatar || QLAvatar.random()); if (!S.me.avatar) saveAvatar(); }
-  $('#topNick').innerHTML = `<span class="av" style="display:inline-block;vertical-align:middle;margin-right:8px">${QLAvatar.svg(myAv, 30)}</span>` + (t !== null && t !== undefined ? `<span class="dot" style="background:${TEAM_COLORS[t]};margin-right:6px"></span>` : '') + esc(S.me.nickname);
+  $('#topNick').innerHTML = `<span class="av" style="display:inline-block;vertical-align:middle;margin-right:8px">${myFace(30)}</span>` + (t !== null && t !== undefined ? `<span class="dot" style="background:${TEAM_COLORS[t]};margin-right:6px"></span>` : '') + esc(S.me.nickname);
   const nb = document.getElementById('nickBadge'); if (nb && nb.textContent !== S.me.nickname) nb.textContent = S.me.nickname;
   $('#topScore').textContent = S.room.mode === 'treasure' ? '★ ' + (S.me.stars || 0).toLocaleString()
     : S.room.mode === 'race' && S.race ? '🏁 ' + S.race.pos + '칸'
@@ -462,6 +465,16 @@ function saveAvatar() {
   avTimer = setTimeout(() => { if (me) rpc('set_avatar', { p_player: me.player_id, p_secret: me.secret, p_avatar: myAv }).catch(() => {}); }, 450);
 }
 function viewWait() {
+  if (!avOn()) {
+    main.innerHTML = `<div class="center fadeup" style="gap:14px">
+      <div class="msg head" style="font-size:26px">입장 완료!</div>
+      <div class="avprev" style="border:0;background:none">${QL.initialBadge(S.me.nickname, 120)}</div>
+      <div class="nickrow" id="nickRow"><div class="nick-badge" id="nickBadge">${esc(S.me.nickname)}</div><button class="ed" id="nickEd" title="이름 바꾸기">✎</button></div>
+      ${teamBadge(S.me.team)}
+      <div class="sub" style="font-size:15px">강사님이 시작하면 문제가 나와요</div></div>`;
+    $('#nickEd').onclick = editNick;
+    return;
+  }
   main.innerHTML = `<div class="center fadeup" style="justify-content:flex-start;gap:12px">
     <div class="msg head" style="font-size:26px">입장 완료!</div>
     <div class="avbox">
@@ -679,7 +692,7 @@ function survUI(ok) {
 function raceBar() {
   const R = S.race; if (!R) return '';
   const pct = Math.max(0, Math.min(100, R.pos / (R.len || 1) * 100));
-  return `<div class="rbar"><div class="rfill" style="width:${pct}%"></div><span class="rme" style="left:${pct}%">${QLAvatar.svg(myAv, 34)}</span><span class="rflag">🏁</span></div>
+  return `<div class="rbar"><div class="rfill" style="width:${pct}%"></div><span class="rme" style="left:${pct}%">${myFace(34)}</span><span class="rflag">🏁</span></div>
     <div class="sub">${R.pos}칸 / 결승선 ${R.len}칸  |  지금 ${S.me.rank}등</div>`;
 }
 function raceUI(ok) {
@@ -751,7 +764,7 @@ function showOutcome(box, r) {
 function pickTarget(box, kind, targets) {
   box.innerHTML = `<div class="tres pop">${kind === 'steal' ? '🫳 슬쩍 찬스!' : '🔄 자리바꿈 찬스!'}</div>
     <div class="sub">${kind === 'steal' ? '누구의 별 25%를 가져올까요?' : '누구와 별을 통째로 바꿀까요?'}</div>
-    <div class="tlist">${targets.map(t => `<button data-id="${esc(t.id)}">${QLAvatar.svg(t.avatar, 34)}<span>${esc(t.nickname)}</span><b>★ ${(t.stars || 0).toLocaleString()}</b></button>`).join('') || '<div class="sub">고를 사람이 없어요</div>'}</div>`;
+    <div class="tlist">${targets.map(t => `<button data-id="${esc(t.id)}">${faceOf(t, 34)}<span>${esc(t.nickname)}</span><b>★ ${(t.stars || 0).toLocaleString()}</b></button>`).join('') || '<div class="sub">고를 사람이 없어요</div>'}</div>`;
   box.querySelectorAll('[data-id]').forEach(b => b.onclick = async () => {
     if (opening) return; opening = true;
     try {
@@ -773,7 +786,7 @@ function teamsHtml() {
 }
 function viewRank() {
   main.innerHTML = `<div class="center fadeup">
-    ${QLAvatar.svg(myAv, 110)}
+    ${myFace(110)}
     <div class="msg head">${S.room.mode === 'treasure' ? '내 별 ★ ' + (S.me.stars || 0).toLocaleString()
       : S.room.mode === 'race' ? '🏁 ' + (S.race ? S.race.pos : 0) + '칸 달렸어요'
       : S.room.mode === 'survival' && S.survival ? (S.survival.out ? '👻 탈락했어요' : '🛡️ 살아 있어요 ' + '❤️'.repeat(S.survival.lives))
@@ -787,7 +800,7 @@ function viewEnd() {
   const r = S.me.rank;
   const top = r <= 3;
   main.innerHTML = `<div class="center">
-    ${QLAvatar.svg(myAv, 110)}
+    ${myFace(110)}
     <div class="msg head">${top ? ['🥇 1등', '🥈 2등', '🥉 3등'][r - 1] + '!' : '수고했어요!'}</div>
     <div class="pts">${S.room.mode === 'treasure' ? '★ ' + (S.me.stars || 0).toLocaleString() : S.room.mode === 'race' && S.race ? '🏁 ' + S.race.pos + '칸' : S.room.mode === 'survival' && S.survival ? (S.survival.out ? '💀 탈락' : '🛡️ 끝까지 생존!') : S.me.score.toLocaleString() + '점'}</div>
     ${S.room.mode === 'territory' && S.territory ? `<div class="tbox">${terrMap(false)}</div>` : ''}

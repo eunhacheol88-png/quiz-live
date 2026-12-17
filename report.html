@@ -191,7 +191,7 @@ function qboxHtml(D) {
   const later = L.filter(x => x.status === 'later'), rest = L.filter(x => x.status !== 'later' && x.status !== 'pending');
   const row = x => `<div class="card" style="display:flex;gap:12px;align-items:flex-start;margin-bottom:8px"><div style="flex:1;font-weight:600;line-height:1.5">${esc(x.text)}</div>
     <div class="muted" style="font-size:13px;white-space:nowrap">${x.likes ? '👍 ' + x.likes + '  ' : ''}${esc(nm(x.who || ''))}</div></div>`;
-  return `<h2>❓ 학생 질문</h2>
+  return `<h2>❓ 교육생 질문</h2>
     ${later.length ? `<p style="font-weight:800;margin:0 0 8px">⏭ 다음 시간에 답할 질문 ${later.length}개</p>${later.map(row).join('')}` : ''}
     ${rest.length ? `<p class="muted" style="font-weight:700;margin:14px 0 8px">수업 중 나온 질문 ${rest.length}개</p>${rest.map(row).join('')}` : ''}`;
 }
