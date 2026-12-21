@@ -6,7 +6,7 @@
 'use strict';
 if(document.__rec) return; document.__rec = 1;
 var BASE = window.__REC_BASE || 'https://eunhacheol88-png.github.io/quiz-live/rec/';
-var VER = '3';
+var VER = '4';
 var SB = {url:window.__REC_SB || 'https://wogldvnngptlkplevjqu.supabase.co', key:'sb_publishable_in3H9gsMNCuAYjLQiWfQag_BbgIJkFa'};
 var ME = Math.random().toString(36).slice(2);
 var bc; try{ bc = new BroadcastChannel('rec_addon'); }catch(e){ bc = null; }
@@ -170,7 +170,7 @@ function drawPick(d){
     ? '<div class="r-tips">' + LIB.TIPS.map(function(t){ return '<div class="r-tip"><b>' + esc(t[0]) + '</b><span>' + esc(t[1]) + '</span></div>'; }).join('') + '</div>'
     : '<div class="r-grid">' + list.map(function(m){ var c = C[m.cat]; var g = m.gear.length ? m.gear.map(function(x){ return x[0]; }).join(', ') : '준비물 없음';
         var im = LIB.IMG && LIB.IMG[m.id]; return '<div class="r-mc" data-a="go" data-id="' + m.id + '"><div class="r-th" style="background:color-mix(in srgb,' + c.c + ' 14%,#fff);color:' + c.c + '">' + (im ? '<img loading="lazy" src="' + im + '">' : '<span>' + esc(m.key) + '</span>') + '</div><button class="r-fv ' + (fv.indexOf(m.id) >= 0 ? 'r-on' : '') + '" data-a="fav" data-id="' + m.id + '">★</button><div class="r-bd"><b>' + esc(m.name) + '</b><p>' + esc(m.line) + '</p><small>' + esc(c.name) + ' . ' + m.time[0] + '~' + m.time[1] + '분 . ' + esc(m.ppl) + ' . ' + LIB.MOVE[m.move] + '<br>' + esc(g) + '</small></div></div>'; }).join('') + (list.length ? '' : '<div style="padding:20px">맞는 활동이 없어요. 거르기를 바꿔 보세요.</div>') + '</div>';
-  d.body.innerHTML = '<div class="r-pick"><div class="r-ptop"><b>🎲 레크 고르기</b><span class="r-sp"></span><button class="r-btn ' + (F.tab === 'mod' ? 'r-o' : '') + '" data-a="tab" data-c="mod">활동 ' + LIB.MODS.length + '</button><button class="r-btn ' + (F.tab === 'tips' ? 'r-o' : '') + '" data-a="tab" data-c="tips">진행 요령</button><button class="r-btn r-k" data-a="close">닫기 . 교안으로</button></div>' +
+  d.body.innerHTML = '<div class="r-pick"><div class="r-ptop"><b>🎲 레크 고르기</b><span class="r-sp"></span><button class="r-btn ' + (F.tab === 'mod' ? 'r-o' : '') + '" data-a="tab" data-c="mod">활동 ' + LIB.MODS.length + '</button><button class="r-btn ' + (F.tab === 'tips' ? 'r-o' : '') + '" data-a="tab" data-c="tips">진행 요령</button><button class="r-btn" data-a="bingo">📱 실시간 빙고</button><button class="r-btn r-k" data-a="close">닫기 . 교안으로</button></div>' +
     (F.tab === 'mod' ? '<div class="r-flt">' + chips + '<span style="width:10px"></span><button class="r-chip ' + (F.zero ? 'r-on' : '') + '" data-a="zero">준비물 없음</button><button class="r-chip ' + (F.seat ? 'r-on' : '') + '" data-a="seat">자리에서</button><button class="r-chip ' + (F.fav ? 'r-on' : '') + '" data-a="favf">★ 즐겨찾기</button><input id="q" placeholder="찾기" value="' + esc(F.q) + '"></div>' : '') + body + '</div>';
   var q = d.getElementById('q'); if(q){ q.addEventListener('input', function(){ F.q = q.value.trim(); var p = q.selectionStart; drawPick(d); var q2 = d.getElementById('q'); q2.focus(); q2.setSelectionRange(p, p); }); }
 }
@@ -197,6 +197,7 @@ function onBtn(e){
   if(a === 'seat'){ F.seat = !F.seat; drawPick(d); return; }
   if(a === 'favf'){ F.fav = !F.fav; drawPick(d); return; }
   if(a === 'tab'){ F.tab = b.dataset.c; drawPick(d); return; }
+  if(a === 'bingo'){ try{ var tk = sessionStorage.getItem('rec_tok') || tokens()[0]; if(tk) sessionStorage.setItem('cl_tok', tk); }catch(e){} window.open('https://eunhacheol88-png.github.io/quiz-live/bingo/teacher/', 'rec_bingo'); return; }
   if(a === 'close'){ ST.open = false; ST.mod = null; pushSt(); draw(); return; }
   if(a === 'go'){ ST.mod = b.dataset.id; ST.i = 0; ST.step = 0; view = ''; pushSt(); draw(); return; }
   if(a === 'pick'){ ST.mod = null; view = ''; pushSt(); draw(); return; }
