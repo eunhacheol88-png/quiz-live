@@ -184,7 +184,6 @@ async function showList() {
       <button class="btn small" id="xlTpl">📄 엑셀 양식 받기</button><br>
       <span style="font-size:13px">엑셀(.xlsx), 퀴즈 파일(.json), CSV 파일을 올리면 퀴즈 세트가 자동으로 만들어져요. 파일 이름이 퀴즈 이름이 돼요.</span></div>
     <div style="margin-top:30px;color:#888;font-size:14px">
-      <button class="btn small" id="chPin">강사 PIN 바꾸기</button>
       <button class="btn small" id="logout">🔒 화면 잠그기</button></div>`;
   $('#qaBtn').onclick = openQa;
   $('#newSet').onclick = () => openSet({ id: null, title: '새 퀴즈', questions: [blankQ('mc')] }, true);
@@ -240,7 +239,6 @@ async function showList() {
   dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); importFiles([...e.dataTransfer.files]); });
   $('#fileIn').onchange = e => importFiles([...e.target.files]);
   $('#xlTpl').onclick = xlTemplate;
-  $('#chPin').onclick = openPinDlg;
 }
 function openPinDlg() {
   let d = document.getElementById('pinDlg');
